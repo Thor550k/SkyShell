@@ -66,18 +66,15 @@ import com.sky.skyshell.playback.PlaybackViewModel
 import com.sky.skyshell.ui.theme.LocalSkyShellAccent
 import com.sky.skyshell.ui.theme.LocalSkyShellAlbumArt
 import com.sky.skyshell.ui.theme.skyShellGlass
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.withContext
 import kotlin.math.abs
 
 private val LyricsSecondaryText =
     Color(0xFFB8B8B8)
-
-private val PreviousLyricColor =
-    Color(0xFF626262)
-
-private val NextLyricColor =
-    Color(0xFF9A9A9A)
 
 private val LyricsBackground =
     Color.Black
@@ -196,6 +193,12 @@ fun SkyLyricsScreen(
         val folderUri =
             lyricsFolderUri
 
+        val currentQueueSong =
+            uiState.queue
+                .getOrNull(
+                    uiState.currentIndex
+                )
+
         when {
             folderUri == null -> {
                 lyricLines =
@@ -205,8 +208,7 @@ fun SkyLyricsScreen(
                     "Choose the folder containing your .lrc files."
             }
 
-            uiState.currentIndex < 0 ||
-                    uiState.queue.isEmpty() -> {
+            currentQueueSong == null -> {
                 lyricLines =
                     emptyList()
 
@@ -234,25 +236,38 @@ fun SkyLyricsScreen(
                 lyricMessage =
                     "Searching for lyrics…"
 
-                val result =
-                    runCatching {
-                        loadLyricsForSong(
-                            context = context,
-                            folderUri = folderUri,
-                            songTitle =
-                                uiState.title,
-                            artistName =
-                                uiState.artist
-                        )
-                    }
+                val songTitle =
+                    uiState.title
 
-                result.onSuccess { lyricsResult ->
+                val artistName =
+                    uiState.artist
+
+                try {
+                    val lyricsResult =
+                        withContext(
+                            Dispatchers.IO
+                        ) {
+                            loadLyricsForSong(
+                                context = context,
+                                folderUri = folderUri,
+                                songTitle =
+                                    songTitle,
+                                artistName =
+                                    artistName
+                            )
+                        }
+
                     lyricLines =
                         lyricsResult.lines
 
                     lyricMessage =
                         lyricsResult.message
-                }.onFailure {
+                } catch (
+                    cancellation:
+                    CancellationException
+                ) {
+                    throw cancellation
+                } catch (_: Exception) {
                     lyricLines =
                         emptyList()
 
@@ -263,15 +278,28 @@ fun SkyLyricsScreen(
         }
     }
 
+    val lyricLinesAreTimeSorted =
+        remember(
+            lyricLines
+        ) {
+            areLyricLinesTimeSorted(
+                lyricLines
+            )
+        }
+
     val currentLyricIndex =
         remember(
             lyricLines,
+            lyricLinesAreTimeSorted,
             uiState.positionMs
         ) {
-            lyricLines.indexOfLast { line ->
-                line.timeMs <=
-                        uiState.positionMs
-            }
+            findCurrentLyricIndex(
+                lyricLines = lyricLines,
+                positionMs =
+                    uiState.positionMs,
+                linesAreTimeSorted =
+                    lyricLinesAreTimeSorted
+            )
         }
 
     val displayedLyricIndex =
@@ -656,10 +684,18 @@ private fun AlbumArtCard(
             contentAlignment =
                 Alignment.Center
         ) {
-            if (artwork != null) {
+            val imageBitmap =
+                remember(
+                    artwork
+                ) {
+                    artwork
+                        ?.asImageBitmap()
+                }
+
+            if (imageBitmap != null) {
                 Image(
                     bitmap =
-                        artwork.asImageBitmap(),
+                        imageBitmap,
                     contentDescription =
                         "Album artwork",
                     modifier = Modifier
@@ -1166,6 +1202,69 @@ private fun LyricsFolderButton(
                 FontWeight.Medium
         )
     }
+}
+
+private fun areLyricLinesTimeSorted(
+    lyricLines: List<LyricLine>
+): Boolean {
+    for (index in 1 until lyricLines.size) {
+        if (
+            lyricLines[index].timeMs <
+            lyricLines[index - 1].timeMs
+        ) {
+            return false
+        }
+    }
+
+    return true
+}
+
+private fun findCurrentLyricIndex(
+    lyricLines: List<LyricLine>,
+    positionMs: Long,
+    linesAreTimeSorted: Boolean
+): Int {
+    if (lyricLines.isEmpty()) {
+        return -1
+    }
+
+    if (!linesAreTimeSorted) {
+        return lyricLines.indexOfLast { line ->
+            line.timeMs <=
+                    positionMs
+        }
+    }
+
+    var low =
+        0
+
+    var high =
+        lyricLines.lastIndex
+
+    var result =
+        -1
+
+    while (low <= high) {
+        val middle =
+            low +
+                    (high - low) / 2
+
+        if (
+            lyricLines[middle].timeMs <=
+            positionMs
+        ) {
+            result =
+                middle
+
+            low =
+                middle + 1
+        } else {
+            high =
+                middle - 1
+        }
+    }
+
+    return result
 }
 
 private fun persistFolderPermission(

@@ -3,6 +3,7 @@ package com.sky.skyshell
 import android.content.Context
 import android.net.Uri
 import androidx.documentfile.provider.DocumentFile
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.Locale
@@ -12,20 +13,50 @@ private data class LyricsMatchCandidate(
     val score: Int
 )
 
+private val LyricsFileSegmentRegex =
+    Regex(
+        """\s+(?:-|–|—|\||•)\s+|_+"""
+    )
+
+private val LyricsFeaturingSuffixRegex =
+    Regex(
+        """\b(?:feat(?:uring)?|ft)\.?\s+.+$""",
+        RegexOption.IGNORE_CASE
+    )
+
+private val LyricsVersionSuffixRegex =
+    Regex(
+        """[\[(]\s*(?:feat(?:uring)?\.?.*|ft\.?.*|remaster(?:ed)?(?:\s+\d{4})?|live(?:\s+at.*)?|acoustic|radio edit|single version|album version|mono|stereo|instrumental|karaoke|clean|explicit|sped up|slowed(?:\s+down)?|official lyrics?)\s*[\])]""",
+        RegexOption.IGNORE_CASE
+    )
+
+private val LyricsNonAlphaNumericRegex =
+    Regex(
+        """[^\p{L}\p{N}]+"""
+    )
+
+private val LyricsWhitespaceRegex =
+    Regex(
+        """\s+"""
+    )
+
 suspend fun loadLyricsForSong(
     context: Context,
     folderUri: Uri,
     songTitle: String,
     artistName: String
-): LyricsResult = withContext(Dispatchers.IO) {
+): LyricsResult = withContext(
+    Dispatchers.IO
+) {
     val folder =
         DocumentFile.fromTreeUri(
             context,
             folderUri
-        ) ?: return@withContext LyricsResult(
-            message =
-                "Could not open Lyrics folder."
         )
+            ?: return@withContext LyricsResult(
+                message =
+                    "Could not open Lyrics folder."
+            )
 
     val lrcFiles =
         folder
@@ -34,11 +65,10 @@ suspend fun loadLyricsForSong(
                 file.isFile &&
                         file.name
                             ?.trim()
-                            ?.lowercase(
-                                Locale.ROOT
-                            )
                             ?.endsWith(
-                                ".lrc"
+                                ".lrc",
+                                ignoreCase =
+                                    true
                             ) == true
             }
 
@@ -66,36 +96,68 @@ suspend fun loadLyricsForSong(
         )
     }
 
-    val candidates =
-        lrcFiles
-            .mapNotNull { file ->
-                scoreLyricsFileCandidate(
-                    file = file,
-                    normalizedTitle =
-                        normalizedTitle,
-                    normalizedArtist =
-                        normalizedArtist
-                )
-            }
-            .sortedByDescending { candidate ->
-                candidate.score
+    val titleTokens =
+        lyricsMatchTokens(
+            normalizedTitle
+        )
+
+    val artistTokens =
+        lyricsMatchTokens(
+            normalizedArtist
+        )
+
+    var bestCandidate:
+            LyricsMatchCandidate? = null
+
+    var bestScoreTied =
+        false
+
+    for (file in lrcFiles) {
+        val candidate =
+            scoreLyricsFileCandidate(
+                file =
+                    file,
+                normalizedTitle =
+                    normalizedTitle,
+                normalizedArtist =
+                    normalizedArtist,
+                titleTokens =
+                    titleTokens,
+                artistTokens =
+                    artistTokens
+            )
+                ?: continue
+
+        val currentBest =
+            bestCandidate
+
+        when {
+            currentBest == null ||
+                    candidate.score >
+                    currentBest.score -> {
+                bestCandidate =
+                    candidate
+
+                bestScoreTied =
+                    false
             }
 
-    val bestCandidate =
-        candidates.firstOrNull()
+            candidate.score ==
+                    currentBest.score -> {
+                bestScoreTied =
+                    true
+            }
+        }
+    }
+
+    val selectedCandidate =
+        bestCandidate
             ?: return@withContext LyricsResult(
                 message =
                     "No matching .lrc file found."
             )
 
-    val secondCandidate =
-        candidates.getOrNull(1)
-
-    if (
-        secondCandidate != null &&
-        secondCandidate.score ==
-        bestCandidate.score
-    ) {
+    if (bestScoreTied) {
         return@withContext LyricsResult(
             message =
                 "More than one .lrc file matched this song. Rename the files to include both artist and title."
@@ -103,7 +165,7 @@ suspend fun loadLyricsForSong(
     }
 
     val matchingFile =
-        bestCandidate.file
+        selectedCandidate.file
 
     val rawLyrics =
         try {
@@ -121,6 +183,8 @@ suspend fun loadLyricsForSong(
                     message =
                         "Could not read the matching .lrc file."
                 )
+        } catch (error: CancellationException) {
+            throw error
         } catch (error: Exception) {
             return@withContext LyricsResult(
                 message =
@@ -152,7 +216,9 @@ suspend fun loadLyricsForSong(
 private fun scoreLyricsFileCandidate(
     file: DocumentFile,
     normalizedTitle: String,
-    normalizedArtist: String
+    normalizedArtist: String,
+    titleTokens: Set<String>,
+    artistTokens: Set<String>
 ): LyricsMatchCandidate? {
     val baseName =
         file.name
@@ -173,16 +239,6 @@ private fun scoreLyricsFileCandidate(
     val normalizedSegments =
         splitLyricsFileNameSegments(
             baseName
-        )
-
-    val titleTokens =
-        lyricsMatchTokens(
-            normalizedTitle
-        )
-
-    val artistTokens =
-        lyricsMatchTokens(
-            normalizedArtist
         )
 
     val wholeTokens =
@@ -284,8 +340,10 @@ private fun scoreLyricsFileCandidate(
     }
 
     return LyricsMatchCandidate(
-        file = file,
-        score = score
+        file =
+            file,
+        score =
+            score
     )
 }
 
@@ -294,9 +352,7 @@ private fun splitLyricsFileNameSegments(
 ): List<String> {
     return baseName
         .split(
-            Regex(
-                """\s+(?:-|–|—|\||•)\s+|_+"""
-            )
+            LyricsFileSegmentRegex
         )
         .map(
             ::normalizeLyricsMatchText
@@ -311,7 +367,7 @@ private fun lyricsMatchTokens(
     normalizedText: String
 ): Set<String> {
     return normalizedText
-        .split(" ")
+        .split(' ')
         .filter { token ->
             token.isNotBlank()
         }
@@ -330,28 +386,20 @@ private fun normalizeLyricsMatchText(
             " and "
         )
         .replace(
-            Regex(
-                """(?i)\b(?:feat(?:uring)?|ft)\.?\s+.+$"""
-            ),
+            LyricsFeaturingSuffixRegex,
             " "
         )
         .replace(
-            Regex(
-                """(?i)[\[(]\s*(?:feat(?:uring)?\.?.*|ft\.?.*|remaster(?:ed)?(?:\s+\d{4})?|live(?:\s+at.*)?|acoustic|radio edit|single version|album version|mono|stereo|instrumental|karaoke|clean|explicit|sped up|slowed(?:\s+down)?|official lyrics?)\s*[\])]"""
-            ),
+            LyricsVersionSuffixRegex,
             " "
         )
         .replace(
-            Regex(
-                """[^\p{L}\p{N}]+"""
-            ),
+            LyricsNonAlphaNumericRegex,
             " "
         )
         .trim()
         .replace(
-            Regex(
-                """\s+"""
-            ),
+            LyricsWhitespaceRegex,
             " "
         )
 }

@@ -16,8 +16,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,6 +33,24 @@ import androidx.compose.ui.unit.sp
 import com.sky.skyshell.ui.theme.LocalSkyShellAccent
 import com.sky.skyshell.ui.theme.skyShellGlass
 import kotlinx.coroutines.delay
+
+private const val BOOT_PHASE_INITIAL =
+    0
+
+private const val BOOT_PHASE_LOGO =
+    1
+
+private const val BOOT_PHASE_TEXT =
+    2
+
+private const val BOOT_PHASE_PULSE =
+    3
+
+private const val BOOT_PHASE_SETTLED =
+    4
+
+private const val BOOT_PHASE_EXITING =
+    5
 
 @Composable
 fun BootAnimationScreen(
@@ -51,21 +70,32 @@ fun BootAnimationScreen(
             Color.Black
         }
 
-    var animationStarted by remember {
-        mutableStateOf(false)
+    var animationPhase by remember {
+        mutableIntStateOf(
+            BOOT_PHASE_INITIAL
+        )
     }
 
-    var textVisible by remember {
-        mutableStateOf(false)
-    }
+    val currentOnAnimationFinished by
+    rememberUpdatedState(
+        onAnimationFinished
+    )
 
-    var pulseLogo by remember {
-        mutableStateOf(false)
-    }
+    val animationStarted =
+        animationPhase >=
+                BOOT_PHASE_LOGO
 
-    var exiting by remember {
-        mutableStateOf(false)
-    }
+    val textVisible =
+        animationPhase >=
+                BOOT_PHASE_TEXT
+
+    val pulseLogo =
+        animationPhase ==
+                BOOT_PHASE_PULSE
+
+    val exiting =
+        animationPhase >=
+                BOOT_PHASE_EXITING
 
     val logoAlpha by
     animateFloatAsState(
@@ -142,27 +172,32 @@ fun BootAnimationScreen(
     )
 
     LaunchedEffect(Unit) {
-        animationStarted = true
+        animationPhase =
+            BOOT_PHASE_LOGO
 
         delay(320)
 
-        textVisible = true
+        animationPhase =
+            BOOT_PHASE_TEXT
 
         delay(420)
 
-        pulseLogo = true
+        animationPhase =
+            BOOT_PHASE_PULSE
 
         delay(180)
 
-        pulseLogo = false
+        animationPhase =
+            BOOT_PHASE_SETTLED
 
         delay(430)
 
-        exiting = true
+        animationPhase =
+            BOOT_PHASE_EXITING
 
         delay(400)
 
-        onAnimationFinished()
+        currentOnAnimationFinished()
     }
 
     Box(

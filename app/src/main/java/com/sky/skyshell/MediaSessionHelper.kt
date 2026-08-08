@@ -17,14 +17,17 @@ fun getActiveMediaController(
             Context.MEDIA_SESSION_SERVICE
         ) as MediaSessionManager
 
-    val listenerComponent = ComponentName(
-        context,
-        SkyNotificationListener::class.java
-    )
+    val listenerComponent =
+        ComponentName(
+            context,
+            SkyNotificationListener::class.java
+        )
 
     return try {
         mediaSessionManager
-            .getActiveSessions(listenerComponent)
+            .getActiveSessions(
+                listenerComponent
+            )
             .firstOrNull()
     } catch (_: SecurityException) {
         null
@@ -35,7 +38,9 @@ fun readCurrentTrack(
     context: Context
 ): CurrentTrack? {
     val controller =
-        getActiveMediaController(context)
+        getActiveMediaController(
+            context
+        )
             ?: return null
 
     val metadata =
@@ -85,7 +90,9 @@ fun getCurrentPlaybackPosition(
     context: Context
 ): Long {
     val controller =
-        getActiveMediaController(context)
+        getActiveMediaController(
+            context
+        )
             ?: return 0L
 
     val state =
@@ -93,21 +100,44 @@ fun getCurrentPlaybackPosition(
             ?: return 0L
 
     var estimatedPosition =
-        state.position.coerceAtLeast(0L)
+        state.position
+            .coerceAtLeast(
+                0L
+            )
 
-    if (state.state == PlaybackState.STATE_PLAYING) {
+    val lastUpdateTime =
+        state.lastPositionUpdateTime
+
+    val playbackSpeed =
+        state.playbackSpeed
+
+    if (
+        state.state ==
+        PlaybackState.STATE_PLAYING &&
+        lastUpdateTime > 0L &&
+        playbackSpeed.isFinite()
+    ) {
         val elapsedSinceUpdate =
-            SystemClock.elapsedRealtime() -
-                    state.lastPositionUpdateTime
+            (
+                    SystemClock.elapsedRealtime() -
+                            lastUpdateTime
+                    )
+                .coerceAtLeast(
+                    0L
+                )
 
         estimatedPosition +=
             (
                     elapsedSinceUpdate *
-                            state.playbackSpeed
-                    ).toLong()
+                            playbackSpeed
+                    )
+                .toLong()
     }
 
-    return estimatedPosition.coerceAtLeast(0L)
+    return estimatedPosition
+        .coerceAtLeast(
+            0L
+        )
 }
 
 fun hasNotificationAccess(
@@ -117,11 +147,24 @@ fun hasNotificationAccess(
         Settings.Secure.getString(
             context.contentResolver,
             "enabled_notification_listeners"
-        ) ?: return false
+        )
+            ?: return false
 
-    return enabledListeners.contains(
-        context.packageName
-    )
+    val expectedComponent =
+        ComponentName(
+            context,
+            SkyNotificationListener::class.java
+        )
+
+    return enabledListeners
+        .split(':')
+        .any { flattenedComponent ->
+            ComponentName
+                .unflattenFromString(
+                    flattenedComponent
+                ) ==
+                    expectedComponent
+        }
 }
 
 fun createTrackKey(

@@ -358,81 +358,130 @@ fun rememberSkyShellAnimationState():
             )
         }
 
-    return SkyShellAnimationState(
-        screenAnimation =
-            screenAnimationState.value,
-        tabAnimation =
-            tabAnimationState.value,
-        songAnimation =
-            songAnimationState.value,
-        motionSpeed =
-            motionSpeedState.value,
-        reduceMotion =
-            reduceMotionState.value,
-        setScreenAnimation = {
-                newChoice ->
-            screenAnimationState.value =
-                newChoice
+    val screenAnimation =
+        screenAnimationState.value
 
-            preferences
-                .edit()
-                .putString(
-                    SCREEN_ANIMATION_KEY,
-                    newChoice.storedName
-                )
-                .apply()
-        },
-        setTabAnimation = {
-                newChoice ->
-            tabAnimationState.value =
-                newChoice
+    val tabAnimation =
+        tabAnimationState.value
 
-            preferences
-                .edit()
-                .putString(
-                    TAB_ANIMATION_KEY,
-                    newChoice.storedName
-                )
-                .apply()
-        },
-        setSongAnimation = {
-                newChoice ->
-            songAnimationState.value =
-                newChoice
+    val songAnimation =
+        songAnimationState.value
 
-            preferences
-                .edit()
-                .putString(
-                    SONG_ANIMATION_KEY,
-                    newChoice.storedName
-                )
-                .apply()
-        },
-        setMotionSpeed = {
-                newChoice ->
-            motionSpeedState.value =
-                newChoice
+    val motionSpeed =
+        motionSpeedState.value
 
-            preferences
-                .edit()
-                .putString(
-                    MOTION_SPEED_KEY,
-                    newChoice.storedName
-                )
-                .apply()
-        },
-        setReduceMotion = {
-                reduceMotion ->
-            reduceMotionState.value =
-                reduceMotion
+    val reduceMotion =
+        reduceMotionState.value
 
-            preferences
-                .edit()
-                .putBoolean(
-                    REDUCE_MOTION_KEY,
-                    reduceMotion
-                )
-                .apply()
-        }
-    )
+    return remember(
+        screenAnimation,
+        tabAnimation,
+        songAnimation,
+        motionSpeed,
+        reduceMotion,
+        preferences
+    ) {
+        SkyShellAnimationState(
+            screenAnimation =
+                screenAnimation,
+            tabAnimation =
+                tabAnimation,
+            songAnimation =
+                songAnimation,
+            motionSpeed =
+                motionSpeed,
+            reduceMotion =
+                reduceMotion,
+            setScreenAnimation = {
+                    newChoice ->
+                if (
+                    newChoice !=
+                    screenAnimationState.value
+                ) {
+                    screenAnimationState.value =
+                        newChoice
+
+                    preferences
+                        .edit()
+                        .putString(
+                            SCREEN_ANIMATION_KEY,
+                            newChoice.storedName
+                        )
+                        .apply()
+                }
+            },
+            setTabAnimation = {
+                    newChoice ->
+                if (
+                    newChoice !=
+                    tabAnimationState.value
+                ) {
+                    tabAnimationState.value =
+                        newChoice
+
+                    preferences
+                        .edit()
+                        .putString(
+                            TAB_ANIMATION_KEY,
+                            newChoice.storedName
+                        )
+                        .apply()
+                }
+            },
+            setSongAnimation = {
+                    newChoice ->
+                if (
+                    newChoice !=
+                    songAnimationState.value
+                ) {
+                    songAnimationState.value =
+                        newChoice
+
+                    preferences
+                        .edit()
+                        .putString(
+                            SONG_ANIMATION_KEY,
+                            newChoice.storedName
+                        )
+                        .apply()
+                }
+            },
+            setMotionSpeed = {
+                    newChoice ->
+                if (
+                    newChoice !=
+                    motionSpeedState.value
+                ) {
+                    motionSpeedState.value =
+                        newChoice
+
+                    preferences
+                        .edit()
+                        .putString(
+                            MOTION_SPEED_KEY,
+                            newChoice.storedName
+                        )
+                        .apply()
+                }
+            },
+            setReduceMotion = {
+                    newReduceMotion ->
+                if (
+                    newReduceMotion !=
+                    reduceMotionState.value
+                ) {
+                    reduceMotionState.value =
+                        newReduceMotion
+
+                    preferences
+                        .edit()
+                        .putBoolean(
+                            REDUCE_MOTION_KEY,
+                            newReduceMotion
+                        )
+                        .apply()
+                }
+            }
+        )
+    }
 }

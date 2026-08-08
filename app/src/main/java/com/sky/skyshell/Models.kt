@@ -1,7 +1,9 @@
 package com.sky.skyshell
 
 import android.graphics.Bitmap
+import androidx.compose.runtime.Immutable
 
+@Immutable
 data class LyricLine(
     val timeMs: Long,
     val text: String

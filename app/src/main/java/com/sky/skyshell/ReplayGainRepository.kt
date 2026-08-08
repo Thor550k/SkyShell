@@ -8,6 +8,7 @@ import org.jaudiotagger.tag.Tag
 import org.jaudiotagger.tag.id3.AbstractID3v2Frame
 import org.jaudiotagger.tag.id3.framebody.FrameBodyTXXX
 import java.io.File
+import java.util.Locale
 
 data class ReplayGainValues(
     val trackGainDb: Float? = null,
@@ -30,6 +31,12 @@ class ReplayGainRepository(
 
     private val scanLock =
         Any()
+
+    private val tempDirectory =
+        File(
+            appContext.cacheDir,
+            TEMP_DIRECTORY_NAME
+        )
 
     fun getReplayGain(
         mediaId: String,
@@ -178,12 +185,6 @@ class ReplayGainRepository(
                 )
             }
 
-        val tempDirectory =
-            File(
-                appContext.cacheDir,
-                TEMP_DIRECTORY_NAME
-            )
-
         if (
             !tempDirectory.exists() &&
             !tempDirectory.mkdirs()
@@ -275,9 +276,7 @@ class ReplayGainRepository(
                                 tag =
                                     tag,
                                 keys =
-                                    replayGainKeys(
-                                        REPLAYGAIN_TRACK_GAIN
-                                    )
+                                    REPLAYGAIN_TRACK_GAIN_KEYS
                             )
                     ),
                 albumGainDb =
@@ -289,9 +288,7 @@ class ReplayGainRepository(
                                 tag =
                                     tag,
                                 keys =
-                                    replayGainKeys(
-                                        REPLAYGAIN_ALBUM_GAIN
-                                    )
+                                    REPLAYGAIN_ALBUM_GAIN_KEYS
                             )
                     ),
                 trackPeak =
@@ -303,9 +300,7 @@ class ReplayGainRepository(
                                 tag =
                                     tag,
                                 keys =
-                                    replayGainKeys(
-                                        REPLAYGAIN_TRACK_PEAK
-                                    )
+                                    REPLAYGAIN_TRACK_PEAK_KEYS
                             )
                     ),
                 albumPeak =
@@ -317,9 +312,7 @@ class ReplayGainRepository(
                                 tag =
                                     tag,
                                 keys =
-                                    replayGainKeys(
-                                        REPLAYGAIN_ALBUM_PEAK
-                                    )
+                                    REPLAYGAIN_ALBUM_PEAK_KEYS
                             )
                     )
             )
@@ -344,25 +337,27 @@ class ReplayGainRepository(
             }.getOrNull()
                 ?: return values
 
-        fields.forEach { field ->
+        for (field in fields) {
             val frame =
                 field as? AbstractID3v2Frame
-                    ?: return@forEach
+                    ?: continue
 
             val body =
                 frame.body as? FrameBodyTXXX
-                    ?: return@forEach
+                    ?: continue
 
             val key =
                 body.description
                     .trim()
-                    .uppercase()
+                    .uppercase(
+                        Locale.ROOT
+                    )
 
             if (
                 key !in
                 REPLAYGAIN_FIELD_NAMES
             ) {
-                return@forEach
+                continue
             }
 
             val value =
@@ -372,6 +367,13 @@ class ReplayGainRepository(
             if (value.isNotBlank()) {
                 values[key] =
                     value
+
+                if (
+                    values.size ==
+                    REPLAYGAIN_FIELD_NAMES.size
+                ) {
+                    break
+                }
             }
         }
 
@@ -399,20 +401,6 @@ class ReplayGainRepository(
         }
 
         return null
-    }
-
-    private fun replayGainKeys(
-        key: String
-    ): List<String> {
-        val lowerCaseKey =
-            key.lowercase()
-
-        return listOf(
-            key,
-            lowerCaseKey,
-            "----:com.apple.iTunes:$key",
-            "----:com.apple.iTunes:$lowerCaseKey"
-        )
     }
 
     private fun parseReplayGainDb(
@@ -460,13 +448,14 @@ class ReplayGainRepository(
                     ""
                 )
                 .trim()
-                .lowercase()
+                .lowercase(
+                    Locale.ROOT
+                )
                 .takeIf {
-                    it.matches(
-                        Regex(
-                            "[a-z0-9]{1,8}"
+                    SAFE_EXTENSION_REGEX
+                        .matches(
+                            it
                         )
-                    )
                 }
 
         if (extension != null) {
@@ -479,7 +468,9 @@ class ReplayGainRepository(
                 .getType(
                     contentUri
                 )
-                ?.lowercase()
+                ?.lowercase(
+                    Locale.ROOT
+                )
         ) {
             "audio/mpeg",
             "audio/mp3" ->
@@ -671,9 +662,7 @@ class ReplayGainRepository(
                 "unknown"
             }
             .replace(
-                Regex(
-                    "[^A-Za-z0-9_.-]"
-                ),
+                CACHE_PREFIX_SANITIZER,
                 "_"
             ) +
                 "."
@@ -710,6 +699,36 @@ class ReplayGainRepository(
         const val REPLAYGAIN_ALBUM_PEAK =
             "REPLAYGAIN_ALBUM_PEAK"
 
+        val SAFE_EXTENSION_REGEX =
+            Regex(
+                "[a-z0-9]{1,8}"
+            )
+
+        val CACHE_PREFIX_SANITIZER =
+            Regex(
+                "[^A-Za-z0-9_.-]"
+            )
+
+        val REPLAYGAIN_TRACK_GAIN_KEYS =
+            replayGainKeysFor(
+                REPLAYGAIN_TRACK_GAIN
+            )
+
+        val REPLAYGAIN_ALBUM_GAIN_KEYS =
+            replayGainKeysFor(
+                REPLAYGAIN_ALBUM_GAIN
+            )
+
+        val REPLAYGAIN_TRACK_PEAK_KEYS =
+            replayGainKeysFor(
+                REPLAYGAIN_TRACK_PEAK
+            )
+
+        val REPLAYGAIN_ALBUM_PEAK_KEYS =
+            replayGainKeysFor(
+                REPLAYGAIN_ALBUM_PEAK
+            )
+
         val REPLAYGAIN_FIELD_NAMES =
             setOf(
                 REPLAYGAIN_TRACK_GAIN,
@@ -717,5 +736,21 @@ class ReplayGainRepository(
                 REPLAYGAIN_TRACK_PEAK,
                 REPLAYGAIN_ALBUM_PEAK
             )
+
+        private fun replayGainKeysFor(
+            key: String
+        ): List<String> {
+            val lowerCaseKey =
+                key.lowercase(
+                    Locale.ROOT
+                )
+
+            return listOf(
+                key,
+                lowerCaseKey,
+                "----:com.apple.iTunes:$key",
+                "----:com.apple.iTunes:$lowerCaseKey"
+            )
+        }
     }
 }

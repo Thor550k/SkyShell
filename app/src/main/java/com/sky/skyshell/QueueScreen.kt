@@ -1,6 +1,5 @@
 package com.sky.skyshell
 
-import android.graphics.Bitmap
 import android.net.Uri
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -27,6 +26,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -36,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -68,6 +70,37 @@ private val QueueSecondaryText =
 
 private val QueueErrorText =
     Color(0xFFFF9E9E)
+
+private data class QueueEntry(
+    val key: String,
+    val song: SongUiModel
+)
+
+private fun buildQueueEntries(
+    queue: List<SongUiModel>
+): List<QueueEntry> {
+    val occurrenceCounts =
+        HashMap<String, Int>()
+
+    return queue.map { song ->
+        val mediaId =
+            song.mediaId
+
+        val occurrence =
+            occurrenceCounts[mediaId]
+                ?: 0
+
+        occurrenceCounts[mediaId] =
+            occurrence + 1
+
+        QueueEntry(
+            key =
+                "${mediaId.length}:$mediaId:$occurrence",
+            song =
+                song
+        )
+    }
+}
 
 @Composable
 fun QueueScreen(
@@ -323,19 +356,28 @@ private fun QueueList(
     val listState =
         rememberLazyListState()
 
-    val activeMediaId =
-        queue.getOrNull(
+    val queueEntries =
+        remember(
+            queue
+        ) {
+            buildQueueEntries(
+                queue
+            )
+        }
+
+    val activeEntryKey =
+        queueEntries.getOrNull(
             activeIndex
-        )?.mediaId
+        )?.key
 
     var displayedQueue by
     remember {
         mutableStateOf(
-            queue
+            queueEntries
         )
     }
 
-    var draggedMediaId by
+    var draggedEntryKey by
     remember {
         mutableStateOf<String?>(
             null
@@ -344,14 +386,14 @@ private fun QueueList(
 
     var dragStartIndex by
     remember {
-        mutableStateOf(
+        mutableIntStateOf(
             -1
         )
     }
 
     var draggedOffsetY by
     remember {
-        mutableStateOf(
+        mutableFloatStateOf(
             0f
         )
     }
@@ -361,17 +403,17 @@ private fun QueueList(
         displayedQueue
     )
 
-    val latestQueue by
+    val latestQueueEntries by
     rememberUpdatedState(
-        queue
+        queueEntries
     )
 
     LaunchedEffect(
-        queue
+        queueEntries
     ) {
-        if (draggedMediaId == null) {
+        if (draggedEntryKey == null) {
             displayedQueue =
-                queue
+                queueEntries
         }
     }
 
@@ -388,14 +430,17 @@ private fun QueueList(
                 displayedQueue,
             key = {
                     _,
-                    song ->
+                    entry ->
 
-                song.mediaId
+                entry.key
             }
-        ) { index, song ->
+        ) { index, entry ->
+            val song =
+                entry.song
+
             val isDragging =
-                draggedMediaId ==
-                        song.mediaId
+                draggedEntryKey ==
+                        entry.key
 
             QueueTrackCard(
                 song =
@@ -403,8 +448,8 @@ private fun QueueList(
                 trackNumber =
                     index + 1,
                 isActive =
-                    song.mediaId ==
-                            activeMediaId,
+                    entry.key ==
+                            activeEntryKey,
                 artworkLoader =
                     artworkLoader,
                 isDragging =
@@ -447,29 +492,29 @@ private fun QueueList(
                             }
                     },
                 dragEnabled =
-                    song.mediaId !=
-                            activeMediaId,
+                    entry.key !=
+                            activeEntryKey,
                 dragHandleModifier =
                     if (
-                        song.mediaId ==
-                        activeMediaId
+                        entry.key ==
+                        activeEntryKey
                     ) {
                         Modifier
                     } else {
                         Modifier.pointerInput(
-                            song.mediaId,
-                            activeMediaId
+                            entry.key,
+                            activeEntryKey
                         ) {
                             detectVerticalDragGestures(
                                 onDragStart = {
-                                    draggedMediaId =
-                                        song.mediaId
+                                    draggedEntryKey =
+                                        entry.key
 
                                     dragStartIndex =
                                         latestDisplayedQueue
                                             .indexOfFirst {
-                                                it.mediaId ==
-                                                        song.mediaId
+                                                it.key ==
+                                                        entry.key
                                             }
 
                                     draggedOffsetY =
@@ -490,8 +535,8 @@ private fun QueueList(
                                     val currentIndex =
                                         workingQueue
                                             .indexOfFirst {
-                                                it.mediaId ==
-                                                        song.mediaId
+                                                it.key ==
+                                                        entry.key
                                             }
 
                                     if (currentIndex < 0) {
@@ -507,15 +552,15 @@ private fun QueueList(
                                         visibleItems
                                             .firstOrNull {
                                                 it.key ==
-                                                        song.mediaId
+                                                        entry.key
                                             }
                                             ?: return@detectVerticalDragGestures
 
                                     val activeDisplayedIndex =
                                         workingQueue
                                             .indexOfFirst {
-                                                it.mediaId ==
-                                                        activeMediaId
+                                                it.key ==
+                                                        activeEntryKey
                                             }
 
                                     val movingDown =
@@ -539,16 +584,16 @@ private fun QueueList(
                                         return@detectVerticalDragGestures
                                     }
 
-                                    val targetMediaId =
+                                    val targetEntryKey =
                                         workingQueue[
                                             targetIndex
-                                        ].mediaId
+                                        ].key
 
                                     val targetItemInfo =
                                         visibleItems
                                             .firstOrNull {
                                                 it.key ==
-                                                        targetMediaId
+                                                        targetEntryKey
                                             }
                                             ?: return@detectVerticalDragGestures
 
@@ -580,7 +625,7 @@ private fun QueueList(
                                         workingQueue
                                             .toMutableList()
 
-                                    val movedSong =
+                                    val movedEntry =
                                         reorderedQueue
                                             .removeAt(
                                                 currentIndex
@@ -588,7 +633,7 @@ private fun QueueList(
 
                                     reorderedQueue.add(
                                         targetIndex,
-                                        movedSong
+                                        movedEntry
                                     )
 
                                     draggedOffsetY +=
@@ -604,8 +649,8 @@ private fun QueueList(
                                     val finalIndex =
                                         latestDisplayedQueue
                                             .indexOfFirst {
-                                                it.mediaId ==
-                                                        song.mediaId
+                                                it.key ==
+                                                        entry.key
                                             }
 
                                     if (
@@ -620,7 +665,7 @@ private fun QueueList(
                                         )
                                     }
 
-                                    draggedMediaId =
+                                    draggedEntryKey =
                                         null
 
                                     dragStartIndex =
@@ -631,9 +676,9 @@ private fun QueueList(
                                 },
                                 onDragCancel = {
                                     displayedQueue =
-                                        latestQueue
+                                        latestQueueEntries
 
-                                    draggedMediaId =
+                                    draggedEntryKey =
                                         null
 
                                     dragStartIndex =
@@ -647,10 +692,11 @@ private fun QueueList(
                     },
                 onClick = {
                     val realIndex =
-                        queue.indexOfFirst {
-                            it.mediaId ==
-                                    song.mediaId
-                        }
+                        latestQueueEntries
+                            .indexOfFirst {
+                                it.key ==
+                                        entry.key
+                            }
 
                     if (realIndex >= 0) {
                         onTrackClick(
@@ -660,10 +706,11 @@ private fun QueueList(
                 },
                 onRemove = {
                     val realIndex =
-                        queue.indexOfFirst {
-                            it.mediaId ==
-                                    song.mediaId
-                        }
+                        latestQueueEntries
+                            .indexOfFirst {
+                                it.key ==
+                                        entry.key
+                            }
 
                     if (realIndex >= 0) {
                         onRemoveTrack(
@@ -930,20 +977,10 @@ private fun QueueArtwork(
             0.dp
         }
 
-    var artwork by
-    remember(
-        song.artworkUri
-    ) {
-        mutableStateOf<Bitmap?>(
-            null
-        )
-    }
-
-    LaunchedEffect(
-        song.artworkUri,
-        artworkLoader
-    ) {
-        val artworkUri =
+    val artworkUri =
+        remember(
+            song.artworkUri
+        ) {
             song.artworkUri
                 ?.takeIf {
                     it.isNotBlank()
@@ -951,11 +988,30 @@ private fun QueueArtwork(
                 ?.let(
                     Uri::parse
                 )
+        }
 
+    var artwork by
+    remember(
+        artworkUri
+    ) {
+        mutableStateOf<ImageBitmap?>(
+            null
+        )
+    }
+
+    LaunchedEffect(
+        artworkUri,
+        artworkLoader
+    ) {
         artwork =
-            artworkLoader.load(
-                artworkUri
-            )
+            artworkUri
+                ?.let { uri ->
+                    artworkLoader
+                        .load(
+                            uri
+                        )
+                        ?.asImageBitmap()
+                }
     }
 
     Box(
@@ -979,11 +1035,13 @@ private fun QueueArtwork(
         contentAlignment =
             Alignment.Center
     ) {
-        if (artwork != null) {
+        val loadedArtwork =
+            artwork
+
+        if (loadedArtwork != null) {
             Image(
                 bitmap =
-                    artwork!!
-                        .asImageBitmap(),
+                    loadedArtwork,
                 contentDescription =
                     "Artwork for ${song.title}",
                 modifier = Modifier

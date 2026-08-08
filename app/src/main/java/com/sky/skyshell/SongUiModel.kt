@@ -1,5 +1,8 @@
 package com.sky.skyshell.playback
 
+import androidx.compose.runtime.Immutable
+
+@Immutable
 data class SongUiModel(
     val mediaId: String,
     val title: String,

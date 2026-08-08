@@ -4,6 +4,7 @@ import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.util.UnstableApi
+import java.nio.ByteBuffer
 import kotlin.math.roundToInt
 
 @UnstableApi
@@ -17,21 +18,27 @@ class ReplayGainAudioProcessor :
     fun setGainFactor(
         factor: Float
     ) {
-        gainFactor =
-            factor
-                .takeIf {
-                    it.isFinite()
-                }
-                ?.coerceIn(
+        val safeFactor =
+            if (factor.isFinite()) {
+                factor.coerceIn(
                     MIN_GAIN_FACTOR,
                     MAX_GAIN_FACTOR
                 )
-                ?: 1f
+            } else {
+                1f
+            }
+
+        if (safeFactor != gainFactor) {
+            gainFactor =
+                safeFactor
+        }
     }
 
     fun resetGain() {
-        gainFactor =
-            1f
+        if (gainFactor != 1f) {
+            gainFactor =
+                1f
+        }
     }
 
     override fun onConfigure(
@@ -53,7 +60,7 @@ class ReplayGainAudioProcessor :
 
     override fun queueInput(
         inputBuffer:
-        java.nio.ByteBuffer
+        ByteBuffer
     ) {
         val outputBuffer =
             replaceOutputBuffer(
@@ -77,15 +84,23 @@ class ReplayGainAudioProcessor :
                                 currentGain
                         )
                     .roundToInt()
-                    .coerceIn(
-                        Short.MIN_VALUE
-                            .toInt(),
-                        Short.MAX_VALUE
-                            .toInt()
-                    )
+
+            val clampedSample =
+                when {
+                    amplifiedSample <
+                            MIN_PCM_SAMPLE ->
+                        MIN_PCM_SAMPLE
+
+                    amplifiedSample >
+                            MAX_PCM_SAMPLE ->
+                        MAX_PCM_SAMPLE
+
+                    else ->
+                        amplifiedSample
+                }
 
             outputBuffer.putShort(
-                amplifiedSample
+                clampedSample
                     .toShort()
             )
         }
@@ -112,5 +127,11 @@ class ReplayGainAudioProcessor :
          */
         const val MAX_GAIN_FACTOR =
             16f
+
+        const val MIN_PCM_SAMPLE =
+            Short.MIN_VALUE.toInt()
+
+        const val MAX_PCM_SAMPLE =
+            Short.MAX_VALUE.toInt()
     }
 }

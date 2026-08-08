@@ -210,6 +210,12 @@ class SkyArtworkProvider : ContentProvider() {
         private const val ARTWORK_SIZE_PX =
             320
 
+        private val ARTWORK_THUMBNAIL_SIZE =
+            Size(
+                ARTWORK_SIZE_PX,
+                ARTWORK_SIZE_PX
+            )
+
         private const val ARTWORK_JPEG_QUALITY =
             82
 
@@ -424,10 +430,7 @@ class SkyArtworkProvider : ContentProvider() {
                                 context.contentResolver
                                     .loadThumbnail(
                                         uri,
-                                        Size(
-                                            ARTWORK_SIZE_PX,
-                                            ARTWORK_SIZE_PX
-                                        ),
+                                        ARTWORK_THUMBNAIL_SIZE,
                                         null
                                     )
                             }.getOrNull()
@@ -446,10 +449,7 @@ class SkyArtworkProvider : ContentProvider() {
                         context.contentResolver
                             .loadThumbnail(
                                 songUri,
-                                Size(
-                                    ARTWORK_SIZE_PX,
-                                    ARTWORK_SIZE_PX
-                                ),
+                                ARTWORK_THUMBNAIL_SIZE,
                                 null
                             )
                     }.getOrNull()
@@ -467,16 +467,12 @@ class SkyArtworkProvider : ContentProvider() {
                 albumArtworkUri
                     ?.let { uri ->
                         runCatching {
-                            context.contentResolver
-                                .openInputStream(
+                            decodeSampledBitmap(
+                                context =
+                                    context,
+                                uri =
                                     uri
-                                )
-                                ?.use { input ->
-                                    BitmapFactory
-                                        .decodeStream(
-                                            input
-                                        )
-                                }
+                            )
                         }.getOrNull()
                     }
 
@@ -505,10 +501,9 @@ class SkyArtworkProvider : ContentProvider() {
                     embeddedBytes.isNotEmpty()
                 ) {
                     val embeddedBitmap =
-                        BitmapFactory.decodeByteArray(
-                            embeddedBytes,
-                            0,
-                            embeddedBytes.size
+                        decodeSampledBitmap(
+                            bytes =
+                                embeddedBytes
                         )
 
                     embeddedBitmap
@@ -540,6 +535,131 @@ class SkyArtworkProvider : ContentProvider() {
             )
 
             return null
+        }
+
+        private fun decodeSampledBitmap(
+            context: Context,
+            uri: Uri
+        ): Bitmap? {
+            val bounds =
+                BitmapFactory.Options().apply {
+                    inJustDecodeBounds =
+                        true
+                }
+
+            val boundsRead =
+                context.contentResolver
+                    .openInputStream(
+                        uri
+                    )
+                    ?.use { input ->
+                        BitmapFactory.decodeStream(
+                            input,
+                            null,
+                            bounds
+                        )
+
+                        true
+                    }
+                    ?: false
+
+            if (
+                !boundsRead ||
+                bounds.outWidth <= 0 ||
+                bounds.outHeight <= 0
+            ) {
+                return null
+            }
+
+            val options =
+                BitmapFactory.Options().apply {
+                    inSampleSize =
+                        calculateInSampleSize(
+                            width =
+                                bounds.outWidth,
+                            height =
+                                bounds.outHeight
+                        )
+                }
+
+            return context.contentResolver
+                .openInputStream(
+                    uri
+                )
+                ?.use { input ->
+                    BitmapFactory.decodeStream(
+                        input,
+                        null,
+                        options
+                    )
+                }
+        }
+
+        private fun decodeSampledBitmap(
+            bytes: ByteArray
+        ): Bitmap? {
+            val bounds =
+                BitmapFactory.Options().apply {
+                    inJustDecodeBounds =
+                        true
+                }
+
+            BitmapFactory.decodeByteArray(
+                bytes,
+                0,
+                bytes.size,
+                bounds
+            )
+
+            if (
+                bounds.outWidth <= 0 ||
+                bounds.outHeight <= 0
+            ) {
+                return null
+            }
+
+            val options =
+                BitmapFactory.Options().apply {
+                    inSampleSize =
+                        calculateInSampleSize(
+                            width =
+                                bounds.outWidth,
+                            height =
+                                bounds.outHeight
+                        )
+                }
+
+            return BitmapFactory.decodeByteArray(
+                bytes,
+                0,
+                bytes.size,
+                options
+            )
+        }
+
+        private fun calculateInSampleSize(
+            width: Int,
+            height: Int
+        ): Int {
+            val largestDimension =
+                maxOf(
+                    width,
+                    height
+                )
+
+            var sampleSize =
+                1
+
+            while (
+                largestDimension /
+                (sampleSize * 2) >=
+                ARTWORK_SIZE_PX
+            ) {
+                sampleSize *=
+                    2
+            }
+
+            return sampleSize
         }
 
         private fun Bitmap.toSizedJpegBytes(

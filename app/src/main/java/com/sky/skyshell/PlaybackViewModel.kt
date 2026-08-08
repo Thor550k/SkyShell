@@ -8,6 +8,8 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import com.sky.skyshell.library.SkyLibraryLoader
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -15,6 +17,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private const val PLAYBACK_PREFERENCES =
     "skyshell_playback_preferences"
@@ -86,6 +89,12 @@ class PlaybackViewModel(
     private var libraryMediaItems:
             List<MediaItem> = emptyList()
 
+    private var cachedLibraryUiModels:
+            List<SongUiModel> = emptyList()
+
+    private var cachedLibraryCurrentMediaId:
+            String? = null
+
     private val playbackPreferences =
         application.getSharedPreferences(
             PLAYBACK_PREFERENCES,
@@ -114,13 +123,13 @@ class PlaybackViewModel(
                 object : SkyPlayerConnection.Listener {
 
                     override fun onConnected(
-                        connectedController: MediaController
+                        controller: MediaController
                     ) {
                         mediaController =
-                            connectedController
+                            controller
 
                         restorePlaybackModes(
-                            connectedController
+                            controller
                         )
 
                         _uiState.value =
@@ -130,7 +139,7 @@ class PlaybackViewModel(
                             )
 
                         updatePlaybackState(
-                            connectedController
+                            controller
                         )
 
                         startProgressUpdates()
@@ -138,10 +147,10 @@ class PlaybackViewModel(
                     }
 
                     override fun onPlayerChanged(
-                        connectedController: MediaController
+                        controller: MediaController
                     ) {
                         updatePlaybackState(
-                            connectedController
+                            controller
                         )
                     }
 
@@ -854,10 +863,15 @@ class PlaybackViewModel(
                     errorMessage = null
                 )
 
-            runCatching {
-                libraryLoader
-                    .scanMediaItems()
-            }.onSuccess { scannedItems ->
+            try {
+                val scannedItems =
+                    withContext(
+                        Dispatchers.IO
+                    ) {
+                        libraryLoader
+                            .scanMediaItems()
+                    }
+
                 libraryMediaItems =
                     scannedItems
 
@@ -900,19 +914,20 @@ class PlaybackViewModel(
                     controller.prepare()
                 }
 
+                val updatedCurrentMediaId =
+                    controller
+                        .currentMediaItem
+                        ?.mediaId
+
                 _uiState.value =
                     _uiState.value.copy(
                         isLoadingLibrary = false,
                         librarySize =
                             scannedItems.size,
                         library =
-                            buildLibrary(
-                                mediaItems =
-                                    scannedItems,
+                            rebuildLibraryCache(
                                 currentMediaId =
-                                    controller
-                                        .currentMediaItem
-                                        ?.mediaId
+                                    updatedCurrentMediaId
                             ),
                         errorMessage = null
                     )
@@ -920,7 +935,12 @@ class PlaybackViewModel(
                 updatePlaybackState(
                     controller
                 )
-            }.onFailure { error ->
+            } catch (
+                cancellation:
+                CancellationException
+            ) {
+                throw cancellation
+            } catch (error: Exception) {
                 libraryLoadStarted =
                     false
 
@@ -974,9 +994,7 @@ class PlaybackViewModel(
             )
 
         val library =
-            buildLibrary(
-                mediaItems =
-                    libraryMediaItems,
+            libraryUiModelsFor(
                 currentMediaId =
                     currentItem?.mediaId
             )
@@ -1078,7 +1096,7 @@ class PlaybackViewModel(
         )
     }
 
-    private fun buildLibrary(
+    private fun buildLibraryUiModels(
         mediaItems: List<MediaItem>,
         currentMediaId: String?
     ): List<SongUiModel> {
@@ -1128,6 +1146,67 @@ class PlaybackViewModel(
                         ?.toString()
             )
         }
+    }
+
+    private fun rebuildLibraryCache(
+        currentMediaId: String?
+    ): List<SongUiModel> {
+        cachedLibraryUiModels =
+            buildLibraryUiModels(
+                mediaItems =
+                    libraryMediaItems,
+                currentMediaId =
+                    currentMediaId
+            )
+
+        cachedLibraryCurrentMediaId =
+            currentMediaId
+
+        return cachedLibraryUiModels
+    }
+
+    private fun libraryUiModelsFor(
+        currentMediaId: String?
+    ): List<SongUiModel> {
+        if (
+            cachedLibraryUiModels.size !=
+            libraryMediaItems.size
+        ) {
+            return rebuildLibraryCache(
+                currentMediaId
+            )
+        }
+
+        if (
+            cachedLibraryCurrentMediaId ==
+            currentMediaId
+        ) {
+            return cachedLibraryUiModels
+        }
+
+        cachedLibraryUiModels =
+            cachedLibraryUiModels.map { song ->
+                val isCurrent =
+                    song.mediaId ==
+                            currentMediaId
+
+                if (
+                    song.isCurrent ==
+                    isCurrent
+                ) {
+                    song
+                } else {
+                    song.copy(
+                        isCurrent =
+                            isCurrent
+                    )
+                }
+            }
+
+        cachedLibraryCurrentMediaId =
+            currentMediaId
+
+        return cachedLibraryUiModels
     }
 
     private fun buildQueue(
@@ -1269,22 +1348,47 @@ class PlaybackViewModel(
                                 }
                                 ?: 0L
 
-                        _uiState.value =
-                            _uiState.value.copy(
-                                positionMs =
-                                    position,
-                                durationMs =
-                                    duration,
-                                isPlaying =
-                                    controller.isPlaying,
-                                isShuffleEnabled =
-                                    controller
-                                        .shuffleModeEnabled,
-                                repeatMode =
-                                    normalizeRepeatMode(
-                                        controller.repeatMode
-                                    )
+                        val isPlaying =
+                            controller.isPlaying
+
+                        val isShuffleEnabled =
+                            controller
+                                .shuffleModeEnabled
+
+                        val repeatMode =
+                            normalizeRepeatMode(
+                                controller.repeatMode
                             )
+
+                        val previousState =
+                            _uiState.value
+
+                        if (
+                            previousState.positionMs !=
+                            position ||
+                            previousState.durationMs !=
+                            duration ||
+                            previousState.isPlaying !=
+                            isPlaying ||
+                            previousState.isShuffleEnabled !=
+                            isShuffleEnabled ||
+                            previousState.repeatMode !=
+                            repeatMode
+                        ) {
+                            _uiState.value =
+                                previousState.copy(
+                                    positionMs =
+                                        position,
+                                    durationMs =
+                                        duration,
+                                    isPlaying =
+                                        isPlaying,
+                                    isShuffleEnabled =
+                                        isShuffleEnabled,
+                                    repeatMode =
+                                        repeatMode
+                                )
+                        }
                     }
 
                     delay(

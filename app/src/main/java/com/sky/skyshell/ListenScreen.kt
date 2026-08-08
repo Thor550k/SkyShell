@@ -41,11 +41,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -301,17 +301,6 @@ fun ListenScreen(
         selectedArtist = null
     }
 
-    LaunchedEffect(
-        uiState.positionMs,
-        isUserSeeking
-    ) {
-        if (!isUserSeeking) {
-            seekPositionMs =
-                uiState.positionMs
-                    .coerceAtLeast(0L)
-        }
-    }
-
     val displayedPositionMs =
         if (isUserSeeking) {
             seekPositionMs
@@ -319,36 +308,42 @@ fun ListenScreen(
             uiState.positionMs
         }
 
-    val controlsEnabled =
-        uiState.isConnected &&
-                uiState.queue.isNotEmpty() &&
-                uiState.currentIndex >= 0
-
-    val currentMediaId =
+    val currentQueueSong =
         uiState.queue
             .getOrNull(
                 uiState.currentIndex
             )
+
+    val controlsEnabled =
+        uiState.isConnected &&
+                currentQueueSong != null
+
+    val currentMediaId =
+        currentQueueSong
             ?.mediaId
 
     val currentSongKey =
-        uiState.queue
-            .getOrNull(
-                uiState.currentIndex
-            )
-            ?.mediaId
+        currentMediaId
             ?.takeIf {
                 it.isNotBlank()
             }
-            ?: listOf(
-                uiState.currentIndex
-                    .toString(),
-                uiState.title,
-                uiState.artist,
-                uiState.album
-            ).joinToString(
-                separator = "|"
-            )
+            ?: buildString {
+                append(
+                    uiState.currentIndex
+                )
+                append('|')
+                append(
+                    uiState.title
+                )
+                append('|')
+                append(
+                    uiState.artist
+                )
+                append('|')
+                append(
+                    uiState.album
+                )
+            }
 
     val updateSeekPosition: (Float) -> Unit = {
             progressFraction ->
@@ -770,12 +765,17 @@ private fun ListenBlurredBackground(
         LocalSkyShellAnimation.current
 
     val displayState =
-        ListenArtworkDisplay(
-            songKey =
-                songKey,
-            artwork =
-                artwork
-        )
+        remember(
+            songKey,
+            artwork
+        ) {
+            ListenArtworkDisplay(
+                songKey =
+                    songKey,
+                artwork =
+                    artwork
+            )
+        }
 
     AnimatedContent(
         targetState =
@@ -802,11 +802,18 @@ private fun ListenBlurredBackground(
             val displayedArtwork =
                 displayedState.artwork
 
-            if (displayedArtwork != null) {
+            val displayedImage =
+                remember(
+                    displayedArtwork
+                ) {
+                    displayedArtwork
+                        ?.asImageBitmap()
+                }
+
+            if (displayedImage != null) {
                 Image(
                     bitmap =
-                        displayedArtwork
-                            .asImageBitmap(),
+                        displayedImage,
                     contentDescription =
                         null,
                     modifier = Modifier
@@ -1341,12 +1348,17 @@ private fun AlbumArtwork(
         }
 
     val displayState =
-        ListenArtworkDisplay(
-            songKey =
-                songKey,
-            artwork =
-                artwork
-        )
+        remember(
+            songKey,
+            artwork
+        ) {
+            ListenArtworkDisplay(
+                songKey =
+                    songKey,
+                artwork =
+                    artwork
+            )
+        }
 
     Box(
         modifier =
@@ -1392,11 +1404,18 @@ private fun AlbumArtwork(
                 val displayedArtwork =
                     displayedState.artwork
 
-                if (displayedArtwork != null) {
+                val displayedImage =
+                    remember(
+                        displayedArtwork
+                    ) {
+                        displayedArtwork
+                            ?.asImageBitmap()
+                    }
+
+                if (displayedImage != null) {
                     Image(
                         bitmap =
-                            displayedArtwork
-                                .asImageBitmap(),
+                            displayedImage,
                         contentDescription =
                             "Album artwork",
                         modifier = Modifier
@@ -1461,14 +1480,20 @@ private fun TrackInformation(
             .accentColor
 
     val displayState =
-        ListenTrackDisplay(
-            songKey =
-                songKey,
-            title =
-                title,
-            artist =
-                artist
-        )
+        remember(
+            songKey,
+            title,
+            artist
+        ) {
+            ListenTrackDisplay(
+                songKey =
+                    songKey,
+                title =
+                    title,
+                artist =
+                    artist
+            )
+        }
 
     AnimatedContent(
         targetState =
@@ -1651,6 +1676,16 @@ private fun CustomSeekBar(
             .current
             .accentColor
 
+    val latestOnProgressChange by
+    rememberUpdatedState(
+        onProgressChange
+    )
+
+    val latestOnProgressChangeFinished by
+    rememberUpdatedState(
+        onProgressChangeFinished
+    )
+
     var isInteracting by remember {
         mutableStateOf(false)
     }
@@ -1759,13 +1794,13 @@ private fun CustomSeekBar(
                                         1f
                                     )
 
-                            onProgressChange(
+                            latestOnProgressChange(
                                 fraction
                             )
 
                             tryAwaitRelease()
 
-                            onProgressChangeFinished()
+                            latestOnProgressChangeFinished()
 
                             isInteracting = false
                         }
@@ -1789,7 +1824,7 @@ private fun CustomSeekBar(
                                         1f
                                     )
 
-                            onProgressChange(
+                            latestOnProgressChange(
                                 fraction
                             )
                         },
@@ -1806,19 +1841,19 @@ private fun CustomSeekBar(
                                         1f
                                     )
 
-                            onProgressChange(
+                            latestOnProgressChange(
                                 fraction
                             )
 
                             change.consume()
                         },
                         onDragEnd = {
-                            onProgressChangeFinished()
+                            latestOnProgressChangeFinished()
 
                             isInteracting = false
                         },
                         onDragCancel = {
-                            onProgressChangeFinished()
+                            latestOnProgressChangeFinished()
 
                             isInteracting = false
                         }
@@ -2404,8 +2439,9 @@ private fun formatPlaybackTime(
     val seconds =
         totalSeconds % 60L
 
-    return "%d:%02d".format(
-        minutes,
-        seconds
-    )
+    return if (seconds < 10L) {
+        "$minutes:0$seconds"
+    } else {
+        "$minutes:$seconds"
+    }
 }

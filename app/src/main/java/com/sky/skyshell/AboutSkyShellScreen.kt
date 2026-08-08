@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,6 +37,7 @@ private val AboutSettingsBackground =
 private val AboutSettingsSecondaryText =
     Color(0xFFB8B8B8)
 
+@Immutable
 private data class AboutScreenDetail(
     val icon: String,
     val title: String,

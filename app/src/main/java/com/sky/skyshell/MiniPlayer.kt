@@ -13,7 +13,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -81,10 +80,15 @@ fun MiniPlayer(
     val albumArtState =
         LocalSkyShellAlbumArt.current
 
+    val selectedSizeName =
+        albumArtState.selectedSizeName
+
     val hasPlayback =
         uiState.isConnected &&
-                uiState.currentIndex >= 0 &&
-                uiState.queue.isNotEmpty()
+                uiState.queue
+                    .getOrNull(
+                        uiState.currentIndex
+                    ) != null
 
     var playButtonPulse by remember {
         mutableStateOf(false)
@@ -108,7 +112,7 @@ fun MiniPlayer(
     animateDpAsState(
         targetValue =
             when (
-                albumArtState.selectedSizeName
+                selectedSizeName
             ) {
                 "SMALL" ->
                     40.dp
@@ -131,7 +135,7 @@ fun MiniPlayer(
     animateDpAsState(
         targetValue =
             when (
-                albumArtState.selectedSizeName
+                selectedSizeName
             ) {
                 "SMALL" ->
                     10.dp
@@ -154,7 +158,7 @@ fun MiniPlayer(
     animateDpAsState(
         targetValue =
             when (
-                albumArtState.selectedSizeName
+                selectedSizeName
             ) {
                 "SMALL" ->
                     8.dp
@@ -177,7 +181,7 @@ fun MiniPlayer(
     animateDpAsState(
         targetValue =
             when (
-                albumArtState.selectedSizeName
+                selectedSizeName
             ) {
                 "SMALL" ->
                     7.dp
@@ -497,7 +501,7 @@ private fun MiniPlayerProgressBar(
             1f
         )
 
-    BoxWithConstraints(
+    Box(
         modifier = modifier
             .fillMaxWidth()
             .height(2.dp),
@@ -506,8 +510,7 @@ private fun MiniPlayerProgressBar(
     ) {
         Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .height(2.dp)
+                .fillMaxSize()
                 .background(
                     MiniPlayerProgressBackground
                 )
@@ -515,9 +518,8 @@ private fun MiniPlayerProgressBar(
 
         Box(
             modifier = Modifier
-                .width(
-                    maxWidth *
-                            safeProgress
+                .fillMaxWidth(
+                    safeProgress
                 )
                 .height(2.dp)
                 .background(
@@ -599,11 +601,18 @@ private fun MiniPlayerArtwork(
                 contentAlignment =
                     Alignment.Center
             ) {
-                if (displayedArtwork != null) {
+                val displayedImage =
+                    remember(
+                        displayedArtwork
+                    ) {
+                        displayedArtwork
+                            ?.asImageBitmap()
+                    }
+
+                if (displayedImage != null) {
                     Image(
                         bitmap =
-                            displayedArtwork
-                                .asImageBitmap(),
+                            displayedImage,
                         contentDescription =
                             "Current album artwork",
                         modifier = Modifier

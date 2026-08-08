@@ -94,10 +94,12 @@ fun rememberSkyShellFontState():
     val selectedFontState =
         remember {
             mutableStateOf(
-                preferences.getString(
-                    FONT_CHOICE_KEY,
-                    FONT_SYSTEM
-                ) ?: FONT_SYSTEM
+                normalizeFontName(
+                    preferences.getString(
+                        FONT_CHOICE_KEY,
+                        FONT_SYSTEM
+                    )
+                )
             )
         }
 
@@ -122,22 +124,62 @@ fun rememberSkyShellFontState():
                 FontFamily.Default
         }
 
-    return SkyShellFontState(
-        fontFamily =
-            fontFamily,
-        selectedFontName =
-            selectedFontName,
-        setFont = { newFontName ->
-            selectedFontState.value =
-                newFontName
+    return remember(
+        fontFamily,
+        selectedFontName,
+        preferences
+    ) {
+        SkyShellFontState(
+            fontFamily =
+                fontFamily,
+            selectedFontName =
+                selectedFontName,
+            setFont = { newFontName ->
+                val safeFontName =
+                    normalizeFontName(
+                        newFontName
+                    )
 
-            preferences
-                .edit()
-                .putString(
-                    FONT_CHOICE_KEY,
-                    newFontName
-                )
-                .apply()
-        }
-    )
+                if (
+                    safeFontName !=
+                    selectedFontState.value
+                ) {
+                    selectedFontState.value =
+                        safeFontName
+
+                    preferences
+                        .edit()
+                        .putString(
+                            FONT_CHOICE_KEY,
+                            safeFontName
+                        )
+                        .apply()
+                }
+            }
+        )
+    }
+}
+
+private fun normalizeFontName(
+    fontName: String?
+): String {
+    return when (fontName) {
+        FONT_SYSTEM ->
+            FONT_SYSTEM
+
+        FONT_SERIF ->
+            FONT_SERIF
+
+        FONT_MONOSPACE ->
+            FONT_MONOSPACE
+
+        FONT_CURSIVE ->
+            FONT_CURSIVE
+
+        FONT_INTER ->
+            FONT_INTER
+
+        else ->
+            FONT_SYSTEM
+    }
 }

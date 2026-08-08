@@ -21,6 +21,10 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -75,7 +79,7 @@ fun PlaybackSettingsScreen(
             PlaybackSettingsBackground
         }
 
-    val crossfadeSeconds =
+    val storedCrossfadeSeconds =
         (
                 crossfadeDurationMs
                     .coerceIn(
@@ -83,6 +87,23 @@ fun PlaybackSettingsScreen(
                         12_000L
                     ) / 1_000f
                 )
+
+    var crossfadeSliderSeconds by
+    remember(
+        crossfadeDurationMs
+    ) {
+        mutableFloatStateOf(
+            storedCrossfadeSeconds
+        )
+    }
+
+    val crossfadeSliderSecondsRounded =
+        crossfadeSliderSeconds
+            .roundToInt()
+            .coerceIn(
+                1,
+                12
+            )
 
     LazyColumn(
         modifier = modifier
@@ -441,7 +462,7 @@ fun PlaybackSettingsScreen(
                             Text(
                                 text =
                                     if (crossfadeEnabled) {
-                                        "${crossfadeSeconds.roundToInt()} seconds of overlap."
+                                        "$crossfadeSliderSecondsRounded seconds of overlap."
                                     } else {
                                         "Turn crossfade on to adjust transition timing."
                                     },
@@ -453,7 +474,7 @@ fun PlaybackSettingsScreen(
 
                         Text(
                             text =
-                                "${crossfadeSeconds.roundToInt()}s",
+                                "${crossfadeSliderSecondsRounded}s",
                             fontSize = 17.sp,
                             fontWeight =
                                 FontWeight.Bold,
@@ -476,16 +497,18 @@ fun PlaybackSettingsScreen(
 
                     Slider(
                         value =
-                            crossfadeSeconds,
+                            crossfadeSliderSeconds,
                         onValueChange = {
                                 seconds ->
+                            crossfadeSliderSeconds =
+                                seconds.coerceIn(
+                                    1f,
+                                    12f
+                                )
+                        },
+                        onValueChangeFinished = {
                             onCrossfadeDurationMsChange(
-                                seconds
-                                    .roundToInt()
-                                    .coerceIn(
-                                        1,
-                                        12
-                                    ) *
+                                crossfadeSliderSecondsRounded *
                                         1_000L
                             )
                         },
@@ -882,10 +905,11 @@ private fun PlaybackModeOption(
                     Color(0xFF242424)
                 }
             )
-            .clickable(
-                onClick =
-                    onClick
-            )
+            .clickable {
+                if (!selected) {
+                    onClick()
+                }
+            }
             .padding(
                 horizontal = 10.dp,
                 vertical = 12.dp

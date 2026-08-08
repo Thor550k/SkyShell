@@ -48,6 +48,22 @@ private object SkyShellSmokyGlassDefaults {
         Color(
             0x80363B43
         )
+
+    val BackgroundBrush: Brush =
+        Brush.verticalGradient(
+            colors =
+                listOf(
+                    SurfaceTop,
+                    SurfaceMiddle,
+                    SurfaceBottom
+                )
+        )
+
+    val BorderColor: Color =
+        Color.White.copy(
+            alpha =
+                BorderAlpha
+        )
 }
 
 /**
@@ -66,23 +82,14 @@ fun Modifier.skyShellSmokyGlass(
         )
         .background(
             brush =
-                Brush.verticalGradient(
-                    colors =
-                        listOf(
-                            SkyShellSmokyGlassDefaults.SurfaceTop,
-                            SkyShellSmokyGlassDefaults.SurfaceMiddle,
-                            SkyShellSmokyGlassDefaults.SurfaceBottom
-                        )
-                )
+                SkyShellSmokyGlassDefaults
+                    .BackgroundBrush
         )
         .border(
             width =
                 SkyShellSmokyGlassDefaults.BorderWidth,
             color =
-                Color.White.copy(
-                    alpha =
-                        SkyShellSmokyGlassDefaults.BorderAlpha
-                ),
+                SkyShellSmokyGlassDefaults.BorderColor,
             shape =
                 shape
         )

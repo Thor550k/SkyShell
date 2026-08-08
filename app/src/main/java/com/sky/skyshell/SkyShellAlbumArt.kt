@@ -42,6 +42,16 @@ private const val ALBUM_ART_MEDIUM =
 private const val ALBUM_ART_LARGE =
     "LARGE"
 
+private val RoundedAlbumArtShape =
+    RoundedCornerShape(
+        18.dp
+    )
+
+private val SquareAlbumArtShape =
+    RoundedCornerShape(
+        ZeroCornerSize
+    )
+
 data class SkyShellAlbumArtState(
     val artworkShape: Shape,
     val selectedShapeName: String,
@@ -56,7 +66,7 @@ val LocalSkyShellAlbumArt =
     compositionLocalOf {
         SkyShellAlbumArtState(
             artworkShape =
-                RoundedCornerShape(18.dp),
+                RoundedAlbumArtShape,
             selectedShapeName =
                 ALBUM_ART_ROUNDED,
             selectedSizeName =
@@ -86,20 +96,24 @@ fun rememberSkyShellAlbumArtState():
     val selectedShapeState =
         remember {
             mutableStateOf(
-                preferences.getString(
-                    ALBUM_ART_SHAPE_KEY,
-                    ALBUM_ART_ROUNDED
-                ) ?: ALBUM_ART_ROUNDED
+                normalizeAlbumArtShapeName(
+                    preferences.getString(
+                        ALBUM_ART_SHAPE_KEY,
+                        ALBUM_ART_ROUNDED
+                    )
+                )
             )
         }
 
     val selectedSizeState =
         remember {
             mutableStateOf(
-                preferences.getString(
-                    ALBUM_ART_SIZE_KEY,
-                    ALBUM_ART_MEDIUM
-                ) ?: ALBUM_ART_MEDIUM
+                normalizeAlbumArtSizeName(
+                    preferences.getString(
+                        ALBUM_ART_SIZE_KEY,
+                        ALBUM_ART_MEDIUM
+                    )
+                )
             )
         }
 
@@ -125,63 +139,128 @@ fun rememberSkyShellAlbumArtState():
     val artworkShape =
         when (selectedShapeName) {
             ALBUM_ART_SQUARE ->
-                RoundedCornerShape(
-                    ZeroCornerSize
-                )
+                SquareAlbumArtShape
 
             ALBUM_ART_CIRCLE ->
                 CircleShape
 
             else ->
-                RoundedCornerShape(
-                    18.dp
-                )
+                RoundedAlbumArtShape
         }
 
-    return SkyShellAlbumArtState(
-        artworkShape =
-            artworkShape,
-        selectedShapeName =
-            selectedShapeName,
-        selectedSizeName =
-            selectedSizeName,
-        isBorderEnabled =
-            isBorderEnabled,
-        setShape = { newShapeName ->
-            selectedShapeState.value =
-                newShapeName
+    return remember(
+        artworkShape,
+        selectedShapeName,
+        selectedSizeName,
+        isBorderEnabled,
+        preferences
+    ) {
+        SkyShellAlbumArtState(
+            artworkShape =
+                artworkShape,
+            selectedShapeName =
+                selectedShapeName,
+            selectedSizeName =
+                selectedSizeName,
+            isBorderEnabled =
+                isBorderEnabled,
+            setShape = { newShapeName ->
+                val safeShapeName =
+                    normalizeAlbumArtShapeName(
+                        newShapeName
+                    )
 
-            preferences
-                .edit()
-                .putString(
-                    ALBUM_ART_SHAPE_KEY,
-                    newShapeName
-                )
-                .apply()
-        },
-        setSize = { newSizeName ->
-            selectedSizeState.value =
-                newSizeName
+                if (
+                    safeShapeName !=
+                    selectedShapeState.value
+                ) {
+                    selectedShapeState.value =
+                        safeShapeName
 
-            preferences
-                .edit()
-                .putString(
-                    ALBUM_ART_SIZE_KEY,
-                    newSizeName
-                )
-                .apply()
-        },
-        setBorderEnabled = { enabled ->
-            borderEnabledState.value =
-                enabled
+                    preferences
+                        .edit()
+                        .putString(
+                            ALBUM_ART_SHAPE_KEY,
+                            safeShapeName
+                        )
+                        .apply()
+                }
+            },
+            setSize = { newSizeName ->
+                val safeSizeName =
+                    normalizeAlbumArtSizeName(
+                        newSizeName
+                    )
 
-            preferences
-                .edit()
-                .putBoolean(
-                    ALBUM_ART_BORDER_ENABLED_KEY,
-                    enabled
-                )
-                .apply()
-        }
-    )
+                if (
+                    safeSizeName !=
+                    selectedSizeState.value
+                ) {
+                    selectedSizeState.value =
+                        safeSizeName
+
+                    preferences
+                        .edit()
+                        .putString(
+                            ALBUM_ART_SIZE_KEY,
+                            safeSizeName
+                        )
+                        .apply()
+                }
+            },
+            setBorderEnabled = { enabled ->
+                if (
+                    enabled !=
+                    borderEnabledState.value
+                ) {
+                    borderEnabledState.value =
+                        enabled
+
+                    preferences
+                        .edit()
+                        .putBoolean(
+                            ALBUM_ART_BORDER_ENABLED_KEY,
+                            enabled
+                        )
+                        .apply()
+                }
+            }
+        )
+    }
+}
+
+private fun normalizeAlbumArtShapeName(
+    shapeName: String?
+): String {
+    return when (shapeName) {
+        ALBUM_ART_ROUNDED ->
+            ALBUM_ART_ROUNDED
+
+        ALBUM_ART_SQUARE ->
+            ALBUM_ART_SQUARE
+
+        ALBUM_ART_CIRCLE ->
+            ALBUM_ART_CIRCLE
+
+        else ->
+            ALBUM_ART_ROUNDED
+    }
+}
+
+private fun normalizeAlbumArtSizeName(
+    sizeName: String?
+): String {
+    return when (sizeName) {
+        ALBUM_ART_SMALL ->
+            ALBUM_ART_SMALL
+
+        ALBUM_ART_MEDIUM ->
+            ALBUM_ART_MEDIUM
+
+        ALBUM_ART_LARGE ->
+            ALBUM_ART_LARGE
+
+        else ->
+            ALBUM_ART_MEDIUM
+    }
 }

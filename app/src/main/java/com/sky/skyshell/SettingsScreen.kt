@@ -149,14 +149,6 @@ fun SettingsScreen(
     playbackViewModel:
     PlaybackViewModel = viewModel()
 ) {
-    val playbackUiState by
-    playbackViewModel.uiState
-        .collectAsStateWithLifecycle()
-
-    val artworkCacheStats by
-    playbackViewModel.artworkCacheStats
-        .collectAsStateWithLifecycle()
-
     var currentPage by rememberSaveable {
         mutableStateOf(
             SETTINGS_PAGE_MAIN
@@ -385,6 +377,10 @@ fun SettingsScreen(
                 }
 
                 SETTINGS_PAGE_PLAYBACK -> {
+                    val playbackUiState by
+                    playbackViewModel.uiState
+                        .collectAsStateWithLifecycle()
+
                     PlaybackSettingsScreen(
                         modifier =
                             Modifier.fillMaxSize(),
@@ -474,6 +470,10 @@ fun SettingsScreen(
                 }
 
                 SETTINGS_PAGE_LIBRARY -> {
+                    val playbackUiState by
+                    playbackViewModel.uiState
+                        .collectAsStateWithLifecycle()
+
                     LibrarySettingsScreen(
                         modifier =
                             Modifier.fillMaxSize(),
@@ -528,6 +528,10 @@ fun SettingsScreen(
                 }
 
                 SETTINGS_PAGE_STORAGE -> {
+                    val artworkCacheStats by
+                    playbackViewModel.artworkCacheStats
+                        .collectAsStateWithLifecycle()
+
                     StorageSettingsScreen(
                         modifier =
                             Modifier.fillMaxSize(),

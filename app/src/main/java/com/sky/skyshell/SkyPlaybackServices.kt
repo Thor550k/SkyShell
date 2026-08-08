@@ -130,6 +130,24 @@ class SkyPlaybackService : MediaLibraryService() {
     private lateinit var playbackPreferences:
             SharedPreferences
 
+    private var cachedQueueContinuationEnabled =
+        false
+
+    private var cachedGaplessPlaybackEnabled =
+        true
+
+    private var cachedCrossfadeEnabled =
+        false
+
+    private var cachedCrossfadeDurationMs =
+        DEFAULT_CROSSFADE_DURATION_MS
+
+    private var cachedReplayGainMode =
+        ReplayGainMode.OFF
+
+    private var cachedPreventReplayGainClipping =
+        true
+
     private val mainHandler =
         Handler(
             Looper.getMainLooper()
@@ -182,6 +200,13 @@ class SkyPlaybackService : MediaLibraryService() {
 
                 when (key) {
                     QUEUE_CONTINUATION_ENABLED_KEY -> {
+                        cachedQueueContinuationEnabled =
+                            playbackPreferences
+                                .getBoolean(
+                                    QUEUE_CONTINUATION_ENABLED_KEY,
+                                    false
+                                )
+
                         player?.let {
                                 currentPlayer ->
                             maybeAppendContinuationItems(
@@ -191,7 +216,14 @@ class SkyPlaybackService : MediaLibraryService() {
                     }
 
                     CROSSFADE_ENABLED_KEY -> {
-                        if (!isCrossfadeEnabled()) {
+                        cachedCrossfadeEnabled =
+                            playbackPreferences
+                                .getBoolean(
+                                    CROSSFADE_ENABLED_KEY,
+                                    false
+                                )
+
+                        if (!cachedCrossfadeEnabled) {
                             cancelCrossfade(
                                 clearPreload =
                                     true
@@ -200,13 +232,53 @@ class SkyPlaybackService : MediaLibraryService() {
                     }
 
                     CROSSFADE_DURATION_MS_KEY -> {
+                        cachedCrossfadeDurationMs =
+                            playbackPreferences
+                                .getLong(
+                                    CROSSFADE_DURATION_MS_KEY,
+                                    DEFAULT_CROSSFADE_DURATION_MS
+                                )
+                                .coerceIn(
+                                    MIN_CROSSFADE_DURATION_MS,
+                                    MAX_CROSSFADE_DURATION_MS
+                                )
+
                         if (!crossfadeActive) {
                             clearCrossfadePreload()
                         }
                     }
 
-                    REPLAY_GAIN_MODE_KEY,
+                    REPLAY_GAIN_MODE_KEY -> {
+                        cachedReplayGainMode =
+                            readReplayGainModePreference()
+
+                        player
+                            ?.currentMediaItem
+                            ?.let {
+                                    mediaItem ->
+                                applyReplayGainToPrimary(
+                                    mediaItem
+                                )
+                            }
+
+                        crossfadePlayer
+                            ?.currentMediaItem
+                            ?.let {
+                                    mediaItem ->
+                                applyReplayGainToCrossfade(
+                                    mediaItem
+                                )
+                            }
+                    }
+
                     PREVENT_REPLAY_GAIN_CLIPPING_KEY -> {
+                        cachedPreventReplayGainClipping =
+                            playbackPreferences
+                                .getBoolean(
+                                    PREVENT_REPLAY_GAIN_CLIPPING_KEY,
+                                    true
+                                )
+
                         player
                             ?.currentMediaItem
                             ?.let {
@@ -227,6 +299,13 @@ class SkyPlaybackService : MediaLibraryService() {
                     }
 
                     GAPLESS_PLAYBACK_ENABLED_KEY -> {
+                        cachedGaplessPlaybackEnabled =
+                            playbackPreferences
+                                .getBoolean(
+                                    GAPLESS_PLAYBACK_ENABLED_KEY,
+                                    true
+                                )
+
                         intentionalGapGeneration +=
                             1L
                     }
@@ -354,6 +433,48 @@ class SkyPlaybackService : MediaLibraryService() {
                 PLAYBACK_PREFERENCES,
                 Context.MODE_PRIVATE
             )
+
+        cachedQueueContinuationEnabled =
+            playbackPreferences
+                .getBoolean(
+                    QUEUE_CONTINUATION_ENABLED_KEY,
+                    false
+                )
+
+        cachedGaplessPlaybackEnabled =
+            playbackPreferences
+                .getBoolean(
+                    GAPLESS_PLAYBACK_ENABLED_KEY,
+                    true
+                )
+
+        cachedCrossfadeEnabled =
+            playbackPreferences
+                .getBoolean(
+                    CROSSFADE_ENABLED_KEY,
+                    false
+                )
+
+        cachedCrossfadeDurationMs =
+            playbackPreferences
+                .getLong(
+                    CROSSFADE_DURATION_MS_KEY,
+                    DEFAULT_CROSSFADE_DURATION_MS
+                )
+                .coerceIn(
+                    MIN_CROSSFADE_DURATION_MS,
+                    MAX_CROSSFADE_DURATION_MS
+                )
+
+        cachedReplayGainMode =
+            readReplayGainModePreference()
+
+        cachedPreventReplayGainClipping =
+            playbackPreferences
+                .getBoolean(
+                    PREVENT_REPLAY_GAIN_CLIPPING_KEY,
+                    true
+                )
 
         playbackPreferences
             .registerOnSharedPreferenceChangeListener(
@@ -576,57 +697,30 @@ class SkyPlaybackService : MediaLibraryService() {
 
     private fun isGaplessPlaybackEnabled():
             Boolean {
-        return if (
-            ::playbackPreferences
-                .isInitialized
-        ) {
-            playbackPreferences
-                .getBoolean(
-                    GAPLESS_PLAYBACK_ENABLED_KEY,
-                    true
-                )
-        } else {
-            true
-        }
+        return cachedGaplessPlaybackEnabled
     }
 
     private fun isCrossfadeEnabled():
             Boolean {
-        return if (
-            ::playbackPreferences
-                .isInitialized
-        ) {
-            playbackPreferences
-                .getBoolean(
-                    CROSSFADE_ENABLED_KEY,
-                    false
-                )
-        } else {
-            false
-        }
+        return cachedCrossfadeEnabled
     }
 
     private fun crossfadeDurationMs():
             Long {
-        return if (
-            ::playbackPreferences
-                .isInitialized
-        ) {
-            playbackPreferences
-                .getLong(
-                    CROSSFADE_DURATION_MS_KEY,
-                    DEFAULT_CROSSFADE_DURATION_MS
-                )
-                .coerceIn(
-                    MIN_CROSSFADE_DURATION_MS,
-                    MAX_CROSSFADE_DURATION_MS
-                )
-        } else {
-            DEFAULT_CROSSFADE_DURATION_MS
-        }
+        return cachedCrossfadeDurationMs
     }
 
     private fun replayGainMode():
+            ReplayGainMode {
+        return cachedReplayGainMode
+    }
+
+    private fun preventReplayGainClipping():
+            Boolean {
+        return cachedPreventReplayGainClipping
+    }
+
+    private fun readReplayGainModePreference():
             ReplayGainMode {
         if (
             !::playbackPreferences
@@ -647,22 +741,6 @@ class SkyPlaybackService : MediaLibraryService() {
         }.getOrDefault(
             ReplayGainMode.OFF
         )
-    }
-
-    private fun preventReplayGainClipping():
-            Boolean {
-        return if (
-            ::playbackPreferences
-                .isInitialized
-        ) {
-            playbackPreferences
-                .getBoolean(
-                    PREVENT_REPLAY_GAIN_CLIPPING_KEY,
-                    true
-                )
-        } else {
-            true
-        }
     }
 
     private fun tickPlaybackTransitions() {
@@ -1442,18 +1520,7 @@ class SkyPlaybackService : MediaLibraryService() {
 
     private fun isQueueContinuationEnabled():
             Boolean {
-        return if (
-            ::playbackPreferences
-                .isInitialized
-        ) {
-            playbackPreferences
-                .getBoolean(
-                    QUEUE_CONTINUATION_ENABLED_KEY,
-                    false
-                )
-        } else {
-            false
-        }
+        return cachedQueueContinuationEnabled
     }
 
     private fun maybeAppendContinuationItems(

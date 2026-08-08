@@ -97,6 +97,9 @@ fun LyricsSettingsScreen(
                     .OpenDocumentTree()
         ) { selectedUri ->
             if (selectedUri != null) {
+                val previousUri =
+                    lyricsFolderUri
+
                 persistLyricsSettingsFolderPermission(
                     context = context,
                     selectedUri = selectedUri
@@ -112,6 +115,16 @@ fun LyricsSettingsScreen(
 
                 lyricsFolderUri =
                     selectedUri
+
+                if (
+                    previousUri != null &&
+                    previousUri != selectedUri
+                ) {
+                    releaseLyricsSettingsFolderPermission(
+                        context = context,
+                        folderUri = previousUri
+                    )
+                }
             }
         }
 
@@ -119,11 +132,15 @@ fun LyricsSettingsScreen(
         lyricsFolderUri != null
 
     val folderLabel =
-        lyricsFolderUri
-            ?.let(
-                ::lyricsSettingsFolderLabel
-            )
-            ?: "No folder selected"
+        remember(
+            lyricsFolderUri
+        ) {
+            lyricsFolderUri
+                ?.let(
+                    ::lyricsSettingsFolderLabel
+                )
+                ?: "No folder selected"
+        }
 
     LazyColumn(
         modifier = modifier
@@ -326,6 +343,9 @@ fun LyricsSettingsScreen(
 
                     Button(
                         onClick = {
+                            val previousUri =
+                                lyricsFolderUri
+
                             preferences
                                 .edit()
                                 .remove(
@@ -335,6 +355,14 @@ fun LyricsSettingsScreen(
 
                             lyricsFolderUri =
                                 null
+
+                            previousUri
+                                ?.let { folderUri ->
+                                    releaseLyricsSettingsFolderPermission(
+                                        context = context,
+                                        folderUri = folderUri
+                                    )
+                                }
                         },
                         enabled =
                             folderSelected,
@@ -505,6 +533,21 @@ private fun persistLyricsSettingsFolderPermission(
             )
     } catch (_: SecurityException) {
         // Permission may already be persisted.
+    }
+}
+
+private fun releaseLyricsSettingsFolderPermission(
+    context: Context,
+    folderUri: Uri
+) {
+    try {
+        context.contentResolver
+            .releasePersistableUriPermission(
+                folderUri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
+    } catch (_: SecurityException) {
+        // The grant may already be gone or may not belong to SkyShell.
     }
 }
 

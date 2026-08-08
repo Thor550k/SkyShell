@@ -111,11 +111,10 @@ data class SkyShellAccentState(
         GLASS_STYLE_BLACK,
     val setGlassStyle: (String) -> Unit = {}
 ) {
-    val glassColors: SkyShellGlassColors
-        get() =
-            skyShellGlassColors(
-                accentColor
-            )
+    val glassColors: SkyShellGlassColors =
+        skyShellGlassColors(
+            accentColor
+        )
 
     val usesSmokyGlass: Boolean
         get() =
@@ -188,48 +187,65 @@ fun rememberSkyShellAccentState():
                 SkyShellIceBlue
         }
 
-    return SkyShellAccentState(
-        accentColor =
-            accentColor,
-        selectedAccentName =
-            selectedAccentName,
-        setAccent = { newAccentName ->
-            val safeAccentName =
-                normalizeAccentName(
-                    newAccentName
-                )
-
+    return remember(
+        accentColor,
+        selectedAccentName,
+        selectedGlassStyleName,
+        preferences
+    ) {
+        SkyShellAccentState(
+            accentColor =
+                accentColor,
             selectedAccentName =
-                safeAccentName
+                selectedAccentName,
+            setAccent = { newAccentName ->
+                val safeAccentName =
+                    normalizeAccentName(
+                        newAccentName
+                    )
 
-            preferences
-                .edit()
-                .putString(
-                    ACCENT_CHOICE_KEY,
-                    safeAccentName
-                )
-                .apply()
-        },
-        selectedGlassStyleName =
-            selectedGlassStyleName,
-        setGlassStyle = { newGlassStyleName ->
-            val safeGlassStyleName =
-                normalizeGlassStyleName(
-                    newGlassStyleName
-                )
+                if (
+                    safeAccentName !=
+                    selectedAccentName
+                ) {
+                    selectedAccentName =
+                        safeAccentName
 
+                    preferences
+                        .edit()
+                        .putString(
+                            ACCENT_CHOICE_KEY,
+                            safeAccentName
+                        )
+                        .apply()
+                }
+            },
             selectedGlassStyleName =
-                safeGlassStyleName
+                selectedGlassStyleName,
+            setGlassStyle = { newGlassStyleName ->
+                val safeGlassStyleName =
+                    normalizeGlassStyleName(
+                        newGlassStyleName
+                    )
 
-            preferences
-                .edit()
-                .putString(
-                    GLASS_STYLE_CHOICE_KEY,
-                    safeGlassStyleName
-                )
-                .apply()
-        }
-    )
+                if (
+                    safeGlassStyleName !=
+                    selectedGlassStyleName
+                ) {
+                    selectedGlassStyleName =
+                        safeGlassStyleName
+
+                    preferences
+                        .edit()
+                        .putString(
+                            GLASS_STYLE_CHOICE_KEY,
+                            safeGlassStyleName
+                        )
+                        .apply()
+                }
+            }
+        )
+    }
 }
 
 private fun normalizeAccentName(
