@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <style
+        name="Theme.SkyShell"
+        parent="android:Theme.Material.Light.NoActionBar">
+
+        <item name="android:windowBackground">
+            #000000
+        </item>
+
+        <item name="android:colorAccent">
+            #8EDCFF
+        </item>
+
+        <item name="android:navigationBarColor">
+            #000000
+        </item>
+
+        <item name="android:statusBarColor">
+            #000000
+        </item>
+
+        <item name="android:windowLightStatusBar">
+            false
+        </item>
+
+        <item name="android:windowLightNavigationBar">
+            false
+        </item>
+
+    </style>
+
+    <!--
+        Default/fallback starting theme.
+        Kept under the original name so the manifest does not need
+        to change and first launch remains safe.
+    -->
+    <style
+        name="Theme.SkyShell.Starting"
+        parent="Theme.SplashScreen">
+
+        <item name="windowSplashScreenBackground">
+            #000000
+        </item>
+
+        <item name="windowSplashScreenAnimatedIcon">
+            @drawable/skyshell_logo_master
+        </item>
+
+        <item name="windowSplashScreenAnimationDuration">
+            300
+        </item>
+
+        <item name="postSplashScreenTheme">
+            @style/Theme.SkyShell
+        </item>
+
+    </style>
+
+    <style
+        name="Theme.SkyShell.Starting.Black"
+        parent="Theme.SplashScreen">
+
+        <item name="windowSplashScreenBackground">
+            #000000
+        </item>
+
+        <item name="windowSplashScreenAnimatedIcon">
+            @drawable/skyshell_logo_master
+        </item>
+
+        <item name="windowSplashScreenAnimationDuration">
+            300
+        </item>
+
+        <item name="postSplashScreenTheme">
+            @style/Theme.SkyShell
+        </item>
+
+    </style>
+
+    <style
+        name="Theme.SkyShell.Starting.Smoky"
+        parent="Theme.SplashScreen">
+
+        <item name="windowSplashScreenBackground">
+            #15181D
+        </item>
+
+        <item name="windowSplashScreenAnimatedIcon">
+            @drawable/skyshell_logo_master
+        </item>
+
+        <item name="windowSplashScreenAnimationDuration">
+            300
+        </item>
+
+        <item name="postSplashScreenTheme">
+            @style/Theme.SkyShell
+        </item>
+
+    </style>
+
+</resources>
