@@ -1,5 +1,6 @@
 package com.sky.skyshell
 
+import com.sky.skyshell.ui.theme.skyBackdrop
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -133,14 +134,12 @@ fun AppFontScreen(
                 choice.storedName ==
                         fontState.selectedFontName
             }
-            ?: FontChoice.SYSTEM
 
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(
-                fontScreenBackground
-            )
+            .skyBackdrop(fontScreenBackground)
+            .padding(bottom = 88.dp)
             .padding(
                 start = 20.dp,
                 top = 18.dp,
@@ -195,11 +194,14 @@ fun AppFontScreen(
                 Modifier.fillMaxSize(),
             contentPadding =
                 PaddingValues(
-                    bottom = 190.dp
+                    bottom = 102.dp
                 ),
             verticalArrangement =
                 Arrangement.spacedBy(10.dp)
         ) {
+            fontState.vault?.let { vault ->
+                item { FontManager(vault) }
+            }
             items(
                 items = FontChoice.entries,
                 key = { choice ->

@@ -76,14 +76,19 @@ fun Modifier.skyShellSmokyGlass(
     shape: Shape =
         SkyShellSmokyGlassDefaults.Shape
 ): Modifier {
+    val extra = LocalSkyShellAccent.current.store?.transparency ?: 0
+    val brush = androidx.compose.runtime.remember(extra) {
+        with(SkyShellSmokyGlassDefaults) {
+            if (extra == 0) BackgroundBrush else Brush.verticalGradient(listOf(
+                SurfaceTop.glassAlpha(extra), SurfaceMiddle.glassAlpha(extra), SurfaceBottom.glassAlpha(extra)))
+        }
+    }
     return this
         .clip(
             shape
         )
         .background(
-            brush =
-                SkyShellSmokyGlassDefaults
-                    .BackgroundBrush
+            brush = brush
         )
         .border(
             width =

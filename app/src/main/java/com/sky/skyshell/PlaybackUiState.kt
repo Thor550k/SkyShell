@@ -11,6 +11,7 @@ enum class ReplayGainMode {
 
 data class PlaybackUiState(
     val isConnected: Boolean = false,
+    val canRetryConnection: Boolean = false,
     val isLoadingLibrary: Boolean = false,
     val librarySize: Int = 0,
     val library: List<SongUiModel> = emptyList(),

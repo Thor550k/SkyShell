@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -56,11 +55,6 @@ private val MiniPlayerArtworkBackground =
 private val MiniPlayerSecondaryText =
     Color(0xFFB8B8B8)
 
-private val MiniPlayerProgressBackground =
-    Color.White.copy(
-        alpha = 0.12f
-    )
-
 @Composable
 fun MiniPlayer(
     playbackViewModel: PlaybackViewModel,
@@ -73,9 +67,6 @@ fun MiniPlayer(
 
     val accentState =
         LocalSkyShellAccent.current
-
-    val accentColor =
-        accentState.accentColor
 
     val albumArtState =
         LocalSkyShellAlbumArt.current
@@ -301,11 +292,7 @@ fun MiniPlayer(
                         .skipToPrevious()
                 }
             ) {
-                Text(
-                    text = "⏮",
-                    fontSize = 22.sp,
-                    color = Color.White
-                )
+                Vesper(Symbol.Previous, Color.White)
             }
 
             IconButton(
@@ -325,10 +312,10 @@ fun MiniPlayer(
                                 playButtonScale
                         }
                         .clip(
-                            CircleShape
+                            NexusShape
                         )
                         .background(
-                            accentColor
+                            accentState.surfaceColor
                         ),
                     contentAlignment =
                         Alignment.Center
@@ -354,19 +341,7 @@ fun MiniPlayer(
                         label =
                             "MiniPlayerPlayIcon"
                     ) { isPlaying ->
-                        Text(
-                            text =
-                                if (isPlaying) {
-                                    "Ⅱ"
-                                } else {
-                                    "▶"
-                                },
-                            fontSize = 19.sp,
-                            fontWeight =
-                                FontWeight.Bold,
-                            color =
-                                Color.Black
-                        )
+                        Vesper(if (isPlaying) Symbol.Pause else Symbol.Play, accentState.onBaseColor, 21.dp)
                     }
                 }
             }
@@ -377,11 +352,7 @@ fun MiniPlayer(
                         .skipToNext()
                 }
             ) {
-                Text(
-                    text = "⏭",
-                    fontSize = 22.sp,
-                    color = Color.White
-                )
+                Vesper(Symbol.Next, Color.White)
             }
         }
 
@@ -407,6 +378,10 @@ private fun MiniPlayerTrackText(
     artist: String,
     modifier: Modifier = Modifier
 ) {
+    // Keep both lines within the existing 88 dp enclosure even at large font scales.
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val large = density.fontScale > 1.15f
+    val line = if (large) with(density) { 24.dp.toSp() } else androidx.compose.ui.unit.TextUnit.Unspecified
     Column(
         modifier =
             modifier
@@ -435,7 +410,8 @@ private fun MiniPlayerTrackText(
             Text(
                 text =
                     displayedTitle,
-                fontSize = 15.sp,
+                fontSize = if (large) with(density) { 17.dp.toSp() } else 15.sp,
+                lineHeight = line,
                 fontWeight =
                     FontWeight.Bold,
                 color = Color.White,
@@ -474,7 +450,8 @@ private fun MiniPlayerTrackText(
             Text(
                 text =
                     displayedArtist,
-                fontSize = 13.sp,
+                fontSize = if (large) with(density) { 15.dp.toSp() } else 13.sp,
+                lineHeight = line,
                 color =
                     MiniPlayerSecondaryText,
                 maxLines = 1,
@@ -493,7 +470,7 @@ private fun MiniPlayerProgressBar(
     val accentColor =
         LocalSkyShellAccent
             .current
-            .accentColor
+            .controlColor
 
     val safeProgress =
         progress.coerceIn(
@@ -512,7 +489,7 @@ private fun MiniPlayerProgressBar(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
-                    MiniPlayerProgressBackground
+                    LocalSkyShellAccent.current.miniTrackColor
                 )
         )
 
@@ -534,10 +511,7 @@ private fun MiniPlayerArtwork(
     artwork: Bitmap?,
     size: Dp
 ) {
-    val accentColor =
-        LocalSkyShellAccent
-            .current
-            .accentColor
+    val accent = LocalSkyShellAccent.current
 
     val albumArtState =
         LocalSkyShellAlbumArt.current
@@ -590,7 +564,7 @@ private fun MiniPlayerArtwork(
                     )
                     .background(
                         if (borderEnabled) {
-                            accentColor
+                            accent.graphicColor
                         } else {
                             Color.Transparent
                         }
@@ -650,7 +624,7 @@ private fun MiniPlayerArtwork(
                                         22.sp
                                 },
                             color =
-                                accentColor
+                                accent.controlColor
                         )
                     }
                 }

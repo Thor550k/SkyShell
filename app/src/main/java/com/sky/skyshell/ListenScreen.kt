@@ -18,6 +18,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
+import com.sky.skyshell.ui.theme.skyBackdrop
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -39,6 +40,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -385,11 +387,9 @@ fun ListenScreen(
         modifier = modifier
             .fillMaxSize()
             .clipToBounds()
-            .background(
-                backgroundColor
-            )
+            .skyBackdrop(backgroundColor)
     ) {
-        ListenBlurredBackground(
+        if (accentState.store?.gradient?.enabled != true) ListenBlurredBackground(
             artwork =
                 uiState.albumArt,
             songKey =
@@ -401,6 +401,7 @@ fun ListenScreen(
         if (isLandscape) {
             ListenLandscapeLayout(
                 uiState = uiState,
+                onRetry = playbackViewModel::retryPlaybackConnection,
                 songKey =
                     currentSongKey,
                 displayedPositionMs =
@@ -446,6 +447,7 @@ fun ListenScreen(
         } else {
             ListenPortraitLayout(
                 uiState = uiState,
+                onRetry = playbackViewModel::retryPlaybackConnection,
                 songKey =
                     currentSongKey,
                 displayedPositionMs =
@@ -845,8 +847,17 @@ private fun ListenBlurredBackground(
 }
 
 @Composable
+private fun Modifier.playbackGlass(): Modifier {
+    val glass = skyShellGlass()
+    return if (LocalSkyShellAccent.current.shadePlaybackGlass) {
+        glass.background(Color.Black.copy(alpha = 0.30f))
+    } else glass
+}
+
+@Composable
 private fun ListenPortraitLayout(
     uiState: PlaybackUiState,
+    onRetry: () -> Unit,
     songKey: String,
     displayedPositionMs: Long,
     controlsEnabled: Boolean,
@@ -862,7 +873,7 @@ private fun ListenPortraitLayout(
     val accentColor =
         LocalSkyShellAccent
             .current
-            .accentColor
+            .headingColor
 
     val selectedSizeName =
         LocalSkyShellAlbumArt
@@ -933,7 +944,7 @@ private fun ListenPortraitLayout(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .skyShellGlass()
+                .playbackGlass()
                 .padding(
                     horizontal = 18.dp,
                     vertical = 16.dp
@@ -1006,6 +1017,7 @@ private fun ListenPortraitLayout(
             )
 
             PlaybackStatusMessage(
+                onRetry = onRetry,
                 uiState =
                     uiState
             )
@@ -1016,6 +1028,7 @@ private fun ListenPortraitLayout(
 @Composable
 private fun ListenLandscapeLayout(
     uiState: PlaybackUiState,
+    onRetry: () -> Unit,
     songKey: String,
     displayedPositionMs: Long,
     controlsEnabled: Boolean,
@@ -1031,7 +1044,7 @@ private fun ListenLandscapeLayout(
     val accentColor =
         LocalSkyShellAccent
             .current
-            .accentColor
+            .headingColor
 
     val selectedSizeName =
         LocalSkyShellAlbumArt
@@ -1198,7 +1211,7 @@ private fun ListenLandscapeLayout(
                         rightWeight
                     )
                     .fillMaxSize()
-                    .skyShellGlass()
+                    .playbackGlass()
                     .padding(
                         horizontal =
                             if (compactLandscape) {
@@ -1307,6 +1320,7 @@ private fun ListenLandscapeLayout(
                 )
 
                 PlaybackStatusMessage(
+                    onRetry = onRetry,
                     uiState =
                         uiState,
                     compact =
@@ -1323,10 +1337,7 @@ private fun AlbumArtwork(
     size: Dp,
     songKey: String
 ) {
-    val accentColor =
-        LocalSkyShellAccent
-            .current
-            .accentColor
+    val accent = LocalSkyShellAccent.current
 
     val albumArtState =
         LocalSkyShellAlbumArt.current
@@ -1390,7 +1401,7 @@ private fun AlbumArtwork(
                     )
                     .background(
                         if (borderEnabled) {
-                            accentColor
+                            accent.graphicColor
                         } else {
                             Color.Transparent
                         }
@@ -1453,7 +1464,7 @@ private fun AlbumArtwork(
                                         72.sp
                                 },
                             color =
-                                accentColor
+                                accent.controlColor
                         )
                     }
                 }
@@ -1477,7 +1488,7 @@ private fun TrackInformation(
     val accentColor =
         LocalSkyShellAccent
             .current
-            .accentColor
+            .controlLabelColor
 
     val displayState =
         remember(
@@ -1674,7 +1685,7 @@ private fun CustomSeekBar(
     val accentColor =
         LocalSkyShellAccent
             .current
-            .accentColor
+            .controlColor
 
     val latestOnProgressChange by
     rememberUpdatedState(
@@ -1958,10 +1969,7 @@ private fun PlaybackControls(
     landscape: Boolean = false,
     compactLayout: Boolean = false
 ) {
-    val accentColor =
-        LocalSkyShellAccent
-            .current
-            .accentColor
+    val accent = LocalSkyShellAccent.current
 
     BoxWithConstraints(
         modifier =
@@ -1971,22 +1979,11 @@ private fun PlaybackControls(
             compactLayout ||
                     maxWidth < 310.dp
 
-        val edgeButtonSize =
-            when {
-                useCompactLayout ->
-                    36.dp
-
-                landscape ->
-                    44.dp
-
-                else ->
-                    40.dp
-            }
-
+        val edgeButtonSize = 48.dp
         val transportButtonSize =
             when {
                 useCompactLayout ->
-                    44.dp
+                    48.dp
 
                 landscape ->
                     54.dp
@@ -2009,36 +2006,9 @@ private fun PlaybackControls(
                 68.dp
             }
 
-        val transportIconSize =
-            when {
-                useCompactLayout ->
-                    27.sp
-
-                landscape ->
-                    32.sp
-
-                else ->
-                    30.sp
-            }
-
-        val edgeIconSize =
-            when {
-                useCompactLayout ->
-                    23.sp
-
-                landscape ->
-                    27.sp
-
-                else ->
-                    25.sp
-            }
-
-        val playIconSize =
-            if (useCompactLayout) {
-                28.sp
-            } else {
-                32.sp
-            }
+        val transportIconSize = if (useCompactLayout) 25.dp else 29.dp
+        val edgeIconSize = if (useCompactLayout) 21.dp else 23.dp
+        val playIconSize = if (useCompactLayout) 29.dp else 34.dp
 
         val controlColor =
             if (enabled) {
@@ -2053,7 +2023,7 @@ private fun PlaybackControls(
                     ListenSecondaryText
 
                 isShuffleEnabled ->
-                    accentColor
+                    accent.controlColor
 
                 else ->
                     Color.White
@@ -2073,7 +2043,7 @@ private fun PlaybackControls(
                     ListenSecondaryText
 
                 repeatEnabled ->
-                    accentColor
+                    accent.controlColor
 
                 else ->
                     Color.White
@@ -2171,15 +2141,7 @@ private fun PlaybackControls(
                             shuffleScale
                     }
             ) {
-                Text(
-                    text = "⇄",
-                    fontSize =
-                        edgeIconSize,
-                    fontWeight =
-                        FontWeight.Bold,
-                    color =
-                        shuffleColor
-                )
+                Vesper(if (isShuffleEnabled) Symbol.Shuffled else Symbol.Shuffle, shuffleColor, edgeIconSize)
             }
 
             IconButton(
@@ -2192,13 +2154,7 @@ private fun PlaybackControls(
                         transportButtonSize
                     )
             ) {
-                Text(
-                    text = "⏮",
-                    fontSize =
-                        transportIconSize,
-                    color =
-                        controlColor
-                )
+                Vesper(Symbol.Previous, controlColor, transportIconSize)
             }
 
             Box(
@@ -2216,10 +2172,10 @@ private fun PlaybackControls(
                                 haloSize
                             )
                             .clip(
-                                CircleShape
+                                NexusShape
                             )
                             .background(
-                                accentColor.copy(
+                                accent.graphicColor.copy(
                                     alpha =
                                         haloAlpha
                                 )
@@ -2237,11 +2193,11 @@ private fun PlaybackControls(
                             playButtonSize
                         )
                         .clip(
-                            CircleShape
+                            NexusShape
                         )
                         .background(
                             if (enabled) {
-                                accentColor
+                                accent.surfaceColor
                             } else {
                                 DisabledControlBackground
                             }
@@ -2268,24 +2224,8 @@ private fun PlaybackControls(
                         label =
                             "ListenPlayPauseIcon"
                     ) { playing ->
-                        Text(
-                            text =
-                                if (playing) {
-                                    "Ⅱ"
-                                } else {
-                                    "▶"
-                                },
-                            fontSize =
-                                playIconSize,
-                            fontWeight =
-                                FontWeight.Bold,
-                            color =
-                                if (enabled) {
-                                    Color.Black
-                                } else {
-                                    ListenSecondaryText
-                                }
-                        )
+                        Vesper(if (playing) Symbol.Pause else Symbol.Play,
+                            if (enabled) accent.onBaseColor else ListenSecondaryText, playIconSize)
                     }
                 }
             }
@@ -2300,13 +2240,7 @@ private fun PlaybackControls(
                         transportButtonSize
                     )
             ) {
-                Text(
-                    text = "⏭",
-                    fontSize =
-                        transportIconSize,
-                    color =
-                        controlColor
-                )
+                Vesper(Symbol.Next, controlColor, transportIconSize)
             }
 
             IconButton(
@@ -2326,41 +2260,11 @@ private fun PlaybackControls(
                             repeatScale
                     }
             ) {
-                Box(
-                    contentAlignment =
-                        Alignment.Center
-                ) {
-                    Text(
-                        text = "↻",
-                        fontSize =
-                            edgeIconSize,
-                        fontWeight =
-                            FontWeight.Bold,
-                        color =
-                            repeatColor
-                    )
-
-                    if (repeatOne) {
-                        Text(
-                            text = "1",
-                            modifier =
-                                Modifier.offset(
-                                    x = 8.dp,
-                                    y = (-7).dp
-                                ),
-                            fontSize =
-                                if (useCompactLayout) {
-                                    9.sp
-                                } else {
-                                    10.sp
-                                },
-                            fontWeight =
-                                FontWeight.Bold,
-                            color =
-                                repeatColor
-                        )
-                    }
-                }
+                Vesper(when {
+                    repeatOne -> Symbol.RepeatOne
+                    repeatEnabled -> Symbol.RepeatAll
+                    else -> Symbol.RepeatOff
+                }, repeatColor, edgeIconSize)
             }
         }
     }
@@ -2369,8 +2273,20 @@ private fun PlaybackControls(
 @Composable
 private fun PlaybackStatusMessage(
     uiState: PlaybackUiState,
+    onRetry: () -> Unit,
     compact: Boolean = false
 ) {
+    if (uiState.canRetryConnection) {
+        TextButton(onClick = onRetry) {
+            Text(
+                text = "Playback disconnected · Retry",
+                color = LocalSkyShellAccent.current.accentColor,
+                textAlign = TextAlign.Center
+            )
+        }
+        return
+    }
+
     val message =
         when {
             uiState.errorMessage != null ->

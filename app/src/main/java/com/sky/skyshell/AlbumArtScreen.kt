@@ -481,7 +481,7 @@ private fun AlbumArtLivePreview(
                             enabled =
                                 borderEnabled,
                             color =
-                                accentColor,
+                                LocalSkyShellAccent.current.graphicColor,
                             shape =
                                 artworkShape,
                             width =
@@ -608,7 +608,7 @@ private fun AlbumArtBorderCard(
                             enabled =
                                 enabled,
                             color =
-                                accentColor,
+                                LocalSkyShellAccent.current.graphicColor,
                             shape =
                                 artworkShape,
                             width =
@@ -738,7 +738,7 @@ private fun AlbumArtShapeCard(
                         enabled =
                             borderEnabled,
                         color =
-                            accentColor,
+                            LocalSkyShellAccent.current.graphicColor,
                         shape =
                             choice.previewShape,
                         width =
@@ -884,7 +884,7 @@ private fun AlbumArtSizeCard(
                             enabled =
                                 borderEnabled,
                             color =
-                                accentColor,
+                                LocalSkyShellAccent.current.graphicColor,
                             shape =
                                 artworkShape,
                             width =

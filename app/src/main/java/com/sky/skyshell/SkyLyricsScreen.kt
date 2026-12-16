@@ -15,6 +15,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.animateScrollBy
+import com.sky.skyshell.ui.theme.skyBackdrop
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -314,9 +315,7 @@ fun SkyLyricsScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(
-                lyricsBackground
-            )
+            .skyBackdrop(lyricsBackground)
     ) {
         AnimatedVisibility(
             visible = visible,
@@ -593,7 +592,7 @@ private fun BrandHeader(
     val accentColor =
         LocalSkyShellAccent
             .current
-            .accentColor
+            .headingColor
 
     Image(
         painter = painterResource(
@@ -623,10 +622,7 @@ private fun AlbumArtCard(
     albumArt: Bitmap?,
     size: Dp
 ) {
-    val accentColor =
-        LocalSkyShellAccent
-            .current
-            .accentColor
+    val accent = LocalSkyShellAccent.current
 
     val albumArtState =
         LocalSkyShellAlbumArt.current
@@ -673,7 +669,7 @@ private fun AlbumArtCard(
                 )
                 .background(
                     if (borderEnabled) {
-                        accentColor
+                            accent.graphicColor
                     } else {
                         Color.Transparent
                     }
@@ -733,7 +729,7 @@ private fun AlbumArtCard(
                                     42.sp
                             },
                         color =
-                            accentColor
+                                    accent.controlColor
                     )
                 }
             }

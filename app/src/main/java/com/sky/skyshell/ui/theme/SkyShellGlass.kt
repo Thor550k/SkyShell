@@ -65,16 +65,16 @@ fun Modifier.skyShellGlass(
     val glassColors =
         accentState.glassColors
 
+    val extra = accentState.store?.transparency ?: 0
     val backgroundBrush =
         remember(
-            glassColors.surface,
-            glassColors.surfaceStrong
+            extra, glassColors.surface, glassColors.surfaceStrong
         ) {
             Brush.verticalGradient(
                 colors =
                     listOf(
-                        glassColors.surface,
-                        glassColors.surfaceStrong
+                        glassColors.surface.glassAlpha(extra),
+                        glassColors.surfaceStrong.glassAlpha(extra)
                     )
             )
         }
@@ -91,7 +91,7 @@ fun Modifier.skyShellGlass(
             width =
                 SkyShellGlassDefaults.BorderWidth,
             color =
-                accentState.accentColor.copy(
+                accentState.baseColor.copy(
                     alpha =
                         SkyShellGlassDefaults
                             .BorderAlpha

@@ -1,15 +1,18 @@
 package com.sky.skyshell.playback
 
 import android.content.Context
+import android.os.Bundle
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
+import androidx.media3.session.MediaBrowser
 import androidx.media3.session.MediaController
-import com.sky.skyshell.library.SkyLibraryLoader
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
+import androidx.media3.session.SessionResult
+import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,16 +20,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 private const val PLAYBACK_PREFERENCES =
     "skyshell_playback_preferences"
-
-private const val SHUFFLE_ENABLED_KEY =
-    "shuffle_enabled"
-
-private const val REPEAT_MODE_KEY =
-    "repeat_mode"
 
 private const val QUEUE_CONTINUATION_ENABLED_KEY =
     "queue_continuation_enabled"
@@ -83,11 +79,22 @@ class PlaybackViewModel(
     private val artworkLoader =
         ArtworkLoader(application)
 
-    private val libraryLoader =
-        SkyLibraryLoader(application)
+    private val mainExecutor = ContextCompat.getMainExecutor(application)
+    private var libraryRead = 0L
+    private var initialQueuePending = false
+    private var connectedBefore = false
+    private var backgrounded = false
+    private var released = false
+    private var libraryError: String? = null
+
+    private val catalog = MutableStateFlow<List<MediaItem>>(emptyList())
+    internal val insightCatalog = catalog.asStateFlow()
+    internal suspend fun insightArtwork(uri: android.net.Uri) = artworkLoader.load(uri)
 
     private var libraryMediaItems:
             List<MediaItem> = emptyList()
+
+    private var libraryDurationsMs: Map<String, Long> = emptyMap()
 
     private var cachedLibraryUiModels:
             List<SongUiModel> = emptyList()
@@ -104,6 +111,13 @@ class PlaybackViewModel(
     private var mediaController:
             MediaController? = null
 
+    // Queue rows use playback-order indices; controller commands use timeline indices.
+    private var cachedQueueTimeline: Timeline? = null
+    private var cachedQueueShuffle = false
+    private var cachedQueueCurrentIndex = C.INDEX_UNSET
+    private var cachedQueueIndices: List<Int> = emptyList()
+    private var cachedQueueModels: List<SongUiModel> = emptyList()
+
     private var progressJob:
             Job? = null
 
@@ -113,28 +127,27 @@ class PlaybackViewModel(
     private var loadedArtworkMediaId:
             String? = null
 
-    private var libraryLoadStarted =
-        false
-
-    private val playerConnection =
+    private val playerConnection: SkyPlayerConnection =
         SkyPlayerConnection(
             context = application,
             listener =
                 object : SkyPlayerConnection.Listener {
 
                     override fun onConnected(
-                        controller: MediaController
+                        controller: MediaBrowser
                     ) {
                         mediaController =
                             controller
 
-                        restorePlaybackModes(
-                            controller
-                        )
+                        libraryRead++
+                        libraryError = null
+                        cachedQueueTimeline = null
+                        readPlaybackSettings()
 
                         _uiState.value =
                             _uiState.value.copy(
                                 isConnected = true,
+                                canRetryConnection = false,
                                 errorMessage = null
                             )
 
@@ -143,12 +156,29 @@ class PlaybackViewModel(
                         )
 
                         startProgressUpdates()
-                        loadLibraryOnce()
+                        initialQueuePending = !connectedBefore && controller.mediaItemCount == 0
+                        connectedBefore = true
+                        _uiState.value = _uiState.value.copy(isLoadingLibrary = true)
+                        // Media3 sends the initial children notification on subscription.
+                        observeResult(controller, controller.subscribe(SONGS_MEDIA_ID, null)) { result ->
+                            if (result.resultCode != SessionResult.RESULT_SUCCESS) {
+                                showLibraryError("Unable to subscribe to the music library.")
+                            }
+                        }
+                    }
+
+                    override fun onLibraryChanged(browser: MediaBrowser) {
+                        readLibrary(browser)
+                    }
+
+                    override fun onSessionError(message: String) {
+                        showLibraryError(message)
                     }
 
                     override fun onPlayerChanged(
                         controller: MediaController
                     ) {
+                        if (controller.mediaItemCount > 0) initialQueuePending = false
                         updatePlaybackState(
                             controller
                         )
@@ -157,12 +187,16 @@ class PlaybackViewModel(
                     override fun onConnectionFailed(
                         error: Throwable
                     ) {
+                        progressJob?.cancel()
+                        libraryRead++
                         mediaController =
                             null
 
                         _uiState.value =
                             _uiState.value.copy(
                                 isConnected = false,
+                                isPlaying = false,
+                                canRetryConnection = retriesExhausted(),
                                 isLoadingLibrary = false,
                                 errorMessage =
                                     error.message
@@ -175,6 +209,24 @@ class PlaybackViewModel(
     init {
         refreshArtworkCacheStats()
         playerConnection.connect()
+    }
+
+    private fun retriesExhausted() = playerConnection.exhausted
+
+    fun retryPlaybackConnection() {
+        if (released || !playerConnection.exhausted) return
+        _uiState.value = _uiState.value.copy(canRetryConnection = false, errorMessage = null)
+        playerConnection.connect()
+    }
+
+    fun onAppBackgrounded() {
+        backgrounded = true
+    }
+
+    fun onAppForegrounded() {
+        if (!backgrounded) return
+        backgrounded = false
+        retryPlaybackConnection()
     }
 
     fun refreshArtworkCacheStats() {
@@ -191,15 +243,22 @@ class PlaybackViewModel(
         val controller =
             mediaController ?: return
 
-        if (controller.isPlaying) {
+        if (controller.playWhenReady && controller.playbackState != Player.STATE_ENDED &&
+            controller.playbackState != Player.STATE_IDLE
+        ) {
             controller.pause()
         } else {
-            controller.play()
+            play()
         }
     }
 
     fun play() {
-        mediaController?.play()
+        val controller = mediaController ?: return
+        // Only retry on an explicit user play action; do not auto-resume errors or pauses.
+        if (controller.playbackState == Player.STATE_IDLE && controller.mediaItemCount > 0) {
+            controller.prepare()
+        }
+        controller.play()
     }
 
     fun pause() {
@@ -233,19 +292,6 @@ class PlaybackViewModel(
 
         controller.shuffleModeEnabled =
             enabled
-
-        playbackPreferences
-            .edit()
-            .putBoolean(
-                SHUFFLE_ENABLED_KEY,
-                enabled
-            )
-            .apply()
-
-        _uiState.value =
-            _uiState.value.copy(
-                isShuffleEnabled = enabled
-            )
 
         updatePlaybackState(
             controller
@@ -290,20 +336,6 @@ class PlaybackViewModel(
 
         controller.repeatMode =
             safeRepeatMode
-
-        playbackPreferences
-            .edit()
-            .putInt(
-                REPEAT_MODE_KEY,
-                safeRepeatMode
-            )
-            .apply()
-
-        _uiState.value =
-            _uiState.value.copy(
-                repeatMode =
-                    safeRepeatMode
-            )
 
         updatePlaybackState(
             controller
@@ -424,25 +456,7 @@ class PlaybackViewModel(
             )
     }
 
-    private fun restorePlaybackModes(
-        controller: MediaController
-    ) {
-        val savedShuffleEnabled =
-            playbackPreferences
-                .getBoolean(
-                    SHUFFLE_ENABLED_KEY,
-                    false
-                )
-
-        val savedRepeatMode =
-            normalizeRepeatMode(
-                playbackPreferences
-                    .getInt(
-                        REPEAT_MODE_KEY,
-                        Player.REPEAT_MODE_OFF
-                    )
-            )
-
+    private fun readPlaybackSettings() {
         val savedQueueContinuationEnabled =
             playbackPreferences
                 .getBoolean(
@@ -491,18 +505,8 @@ class PlaybackViewModel(
                     true
                 )
 
-        controller.shuffleModeEnabled =
-            savedShuffleEnabled
-
-        controller.repeatMode =
-            savedRepeatMode
-
         _uiState.value =
             _uiState.value.copy(
-                isShuffleEnabled =
-                    savedShuffleEnabled,
-                repeatMode =
-                    savedRepeatMode,
                 queueContinuationEnabled =
                     savedQueueContinuationEnabled,
                 gaplessPlaybackEnabled =
@@ -580,24 +584,12 @@ class PlaybackViewModel(
             )
     }
 
-    fun playQueueItem(
-        index: Int
-    ) {
-        val controller =
-            mediaController ?: return
+    fun playQueueItem(index: Int) {
+        val controller = mediaController ?: return
+        val playerIndex = resolveDisplayedIndex(controller, index) ?: return
+        if (!controller.isCommandAvailable(Player.COMMAND_SEEK_TO_MEDIA_ITEM)) return
 
-        if (
-            index !in
-            0 until controller.mediaItemCount
-        ) {
-            return
-        }
-
-        controller.seekToDefaultPosition(
-            index
-        )
-
-        controller.play()
+        requestPlayback(controller, controller.getMediaItemAt(playerIndex).mediaId, playerIndex)
     }
 
     fun playLibraryItem(
@@ -614,29 +606,39 @@ class PlaybackViewModel(
             return
         }
 
-        val selectedIndex =
-            libraryMediaItems
-                .indexOfFirst { mediaItem ->
-                    mediaItem.mediaId ==
-                            mediaId
-                }
+        requestPlayback(controller, mediaId, queueIndex = null)
+    }
 
-        if (selectedIndex < 0) {
-            return
+    internal fun playCollection(keys: List<String>, shuffle: Boolean, done: (Boolean) -> Unit) {
+        val controller = mediaController
+        if (controller == null || !controller.isSessionCommandAvailable(playCollectionCommand) ||
+            !controller.isCommandAvailable(Player.COMMAND_CHANGE_MEDIA_ITEMS)
+        ) return done(false)
+        val args = Bundle().apply {
+            putStringArrayList("recordings", ArrayList(keys))
+            putBoolean("shuffle", shuffle)
         }
+        val result = controller.sendCustomCommand(playCollectionCommand, args)
+        result.addListener({
+            done(controller === mediaController && controller.isConnected &&
+                runCatching { result.get().resultCode == SessionResult.RESULT_SUCCESS }.getOrDefault(false))
+        }, mainExecutor)
+    }
 
-        controller.setMediaItems(
-            libraryMediaItems,
-            selectedIndex,
-            0L
-        )
-
-        controller.prepare()
-        controller.play()
-
-        updatePlaybackState(
-            controller
-        )
+    private fun requestPlayback(controller: MediaController, mediaId: String, queueIndex: Int?) {
+        libraryError = null
+        val command = if (queueIndex == null) playLibraryCommand else playQueueCommand
+        val args = Bundle().apply {
+            putString("mediaId", mediaId)
+            if (queueIndex != null) putInt("queueIndex", queueIndex)
+        }
+        observeResult(controller, controller.sendCustomCommand(command, args)) { result ->
+            // A more recent transport command intentionally canceled this selection.
+            if (result.resultCode == SessionResult.RESULT_ERROR_INVALID_STATE) return@observeResult
+            if (result.resultCode < 0 && libraryError == null) {
+                showLibraryError("This recording is unavailable. Rescan the music library.")
+            }
+        }
     }
 
     fun addLibraryItemToQueue(
@@ -653,13 +655,11 @@ class PlaybackViewModel(
             return
         }
 
-        val mediaItem =
-            libraryMediaItems
-                .firstOrNull { item ->
-                    item.mediaId ==
-                            mediaId
-                }
-                ?: return
+        val mediaItem = libraryMediaItems.firstOrNull { it.mediaId == mediaId }
+        if (mediaItem == null) {
+            showLibraryError("This recording is unavailable. Rescan the music library.")
+            return
+        }
 
         val alreadyQueued =
             (0 until controller.mediaItemCount)
@@ -692,267 +692,120 @@ class PlaybackViewModel(
         )
     }
 
-    fun moveQueueItem(
-        fromIndex: Int,
-        toIndex: Int
-    ) {
-        val controller =
-            mediaController ?: return
+    fun moveQueueItem(fromIndex: Int, toIndex: Int) {
+        val controller = mediaController ?: return
+        if (!controller.isCommandAvailable(Player.COMMAND_CHANGE_MEDIA_ITEMS)) return
+        if (fromIndex == toIndex) return
 
-        if (
-            !controller.isCommandAvailable(
-                Player.COMMAND_CHANGE_MEDIA_ITEMS
-            )
-        ) {
+        val from = resolveDisplayedIndex(controller, fromIndex) ?: return
+        val to = resolveDisplayedIndex(controller, toIndex) ?: return
+        val current = controller.currentMediaItemIndex
+        if (from == current || to == current ||
+            (from < current && to > current) ||
+            (from > current && to < current)
+        ) return
+
+        // Native playlist moves do not reliably reorder ExoPlayer's shuffle order.
+        // Guard this until the service supports an explicit shuffled-order edit.
+        if (controller.shuffleModeEnabled) {
+            android.util.Log.d("SkyShellPlayback", "Shuffled queue reorder requires service support")
             return
         }
 
-        val itemCount =
-            controller.mediaItemCount
-
-        if (
-            fromIndex !in
-            0 until itemCount ||
-            toIndex !in
-            0 until itemCount ||
-            fromIndex == toIndex
-        ) {
-            return
-        }
-
-        val currentIndex =
-            controller.currentMediaItemIndex
-
-        val crossesCurrentItem =
-            currentIndex >= 0 &&
-                    (
-                            fromIndex < currentIndex &&
-                                    toIndex > currentIndex ||
-                                    fromIndex > currentIndex &&
-                                    toIndex < currentIndex
-                            )
-
-        if (
-            fromIndex == currentIndex ||
-            toIndex == currentIndex ||
-            crossesCurrentItem
-        ) {
-            return
-        }
-
-        controller.moveMediaItem(
-            fromIndex,
-            toIndex
-        )
-
-        updatePlaybackState(
-            controller
-        )
+        controller.moveMediaItem(from, to)
+        updatePlaybackState(controller)
     }
 
-    fun removeQueueItem(
-        index: Int
-    ) {
-        val controller =
-            mediaController ?: return
+    fun removeQueueItem(index: Int) {
+        val controller = mediaController ?: return
+        if (!controller.isCommandAvailable(Player.COMMAND_CHANGE_MEDIA_ITEMS)) return
+        val playerIndex = resolveDisplayedIndex(controller, index) ?: return
+        if (playerIndex == controller.currentMediaItemIndex) return
 
-        if (
-            !controller.isCommandAvailable(
-                Player.COMMAND_CHANGE_MEDIA_ITEMS
-            )
-        ) {
-            return
-        }
-
-        if (
-            index !in
-            0 until controller.mediaItemCount
-        ) {
-            return
-        }
-
-        if (
-            index ==
-            controller.currentMediaItemIndex
-        ) {
-            return
-        }
-
-        controller.removeMediaItem(
-            index
-        )
-
-        updatePlaybackState(
-            controller
-        )
+        controller.removeMediaItem(playerIndex)
+        updatePlaybackState(controller)
     }
 
     fun clearAfterCurrent() {
-        val controller =
-            mediaController ?: return
-
-        if (
-            !controller.isCommandAvailable(
-                Player.COMMAND_CHANGE_MEDIA_ITEMS
-            )
-        ) {
-            return
-        }
-
-        val currentIndex =
-            controller.currentMediaItemIndex
-
-        if (
-            currentIndex < 0 ||
-            currentIndex >=
-            controller.mediaItemCount
-        ) {
-            return
-        }
-
-        val firstIndexToRemove =
-            currentIndex + 1
-
-        if (
-            firstIndexToRemove >=
-            controller.mediaItemCount
-        ) {
-            return
-        }
-
-        controller.removeMediaItems(
-            firstIndexToRemove,
-            controller.mediaItemCount
-        )
-
-        updatePlaybackState(
-            controller
-        )
+        val controller = mediaController ?: return
+        if (!controller.isCommandAvailable(Player.COMMAND_CHANGE_MEDIA_ITEMS)) return
+        if (!controller.isSessionCommandAvailable(clearUpNextCommand)) return
+        // The service suppresses continuation before removing the actual upcoming windows.
+        controller.sendCustomCommand(clearUpNextCommand, android.os.Bundle.EMPTY)
     }
 
     fun refreshLibrary() {
-        if (mediaController == null) {
-            return
-        }
-
-        libraryLoadStarted =
-            false
-
-        loadLibraryOnce(
-            replaceQueue = false
-        )
-    }
-
-    private fun loadLibraryOnce(
-        replaceQueue: Boolean = false
-    ) {
-        val controller =
-            mediaController ?: return
-
-        if (libraryLoadStarted) {
-            return
-        }
-
-        libraryLoadStarted =
-            true
-
-        viewModelScope.launch {
-            _uiState.value =
-                _uiState.value.copy(
-                    isLoadingLibrary = true,
-                    errorMessage = null
-                )
-
-            try {
-                val scannedItems =
-                    withContext(
-                        Dispatchers.IO
-                    ) {
-                        libraryLoader
-                            .scanMediaItems()
-                    }
-
-                libraryMediaItems =
-                    scannedItems
-
-                val currentMediaId =
-                    controller
-                        .currentMediaItem
-                        ?.mediaId
-
-                val shouldReplaceQueue =
-                    replaceQueue ||
-                            controller.mediaItemCount == 0
-
-                if (
-                    shouldReplaceQueue &&
-                    scannedItems.isNotEmpty() &&
-                    controller.isCommandAvailable(
-                        Player.COMMAND_CHANGE_MEDIA_ITEMS
-                    )
-                ) {
-                    val restoredIndex =
-                        currentMediaId
-                            ?.let { mediaId ->
-                                scannedItems
-                                    .indexOfFirst {
-                                        it.mediaId ==
-                                                mediaId
-                                    }
-                            }
-                            ?.takeIf {
-                                it >= 0
-                            }
-                            ?: 0
-
-                    controller.setMediaItems(
-                        scannedItems,
-                        restoredIndex,
-                        0L
-                    )
-
-                    controller.prepare()
-                }
-
-                val updatedCurrentMediaId =
-                    controller
-                        .currentMediaItem
-                        ?.mediaId
-
-                _uiState.value =
-                    _uiState.value.copy(
-                        isLoadingLibrary = false,
-                        librarySize =
-                            scannedItems.size,
-                        library =
-                            rebuildLibraryCache(
-                                currentMediaId =
-                                    updatedCurrentMediaId
-                            ),
-                        errorMessage = null
-                    )
-
-                updatePlaybackState(
-                    controller
-                )
-            } catch (
-                cancellation:
-                CancellationException
-            ) {
-                throw cancellation
-            } catch (error: Exception) {
-                libraryLoadStarted =
-                    false
-
-                _uiState.value =
-                    _uiState.value.copy(
-                        isLoadingLibrary = false,
-                        errorMessage =
-                            error.message
-                                ?: "Unable to load music library."
-                    )
+        val controller = mediaController ?: return
+        val request = ++libraryRead
+        libraryError = null
+        _uiState.value = _uiState.value.copy(isLoadingLibrary = true, errorMessage = null)
+        val response = controller.sendCustomCommand(refreshLibraryCommand, Bundle.EMPTY)
+        // Success is delivered to all subscribed browsers, including this one.
+        observeResult(controller, response, request) { result ->
+            if (result.resultCode != SessionResult.RESULT_SUCCESS) {
+                showLibraryError("Unable to refresh the music library.")
             }
         }
+    }
+
+    private fun readLibrary(browser: MediaBrowser) {
+        val request = ++libraryRead
+        val children = browser.getChildren(SONGS_MEDIA_ID, 0, Int.MAX_VALUE, null)
+        observeResult(browser, children, request) { result ->
+            val items = result.value
+            if (items == null || result.resultCode != SessionResult.RESULT_SUCCESS) {
+                showLibraryError("Unable to load the music library.")
+                return@observeResult
+            }
+            libraryError = null
+            libraryMediaItems = items
+            catalog.value = items
+            // A rescan updates row durations without replacing the player's existing windows.
+            libraryDurationsMs = items.associate { it.mediaId to it.displayDurationMs() }
+            cachedQueueTimeline = null
+            // Only the initial connection may cue an empty player. Later refreshes
+            // update the catalog even if the user has since emptied the queue.
+            val cue = initialQueuePending && browser.mediaItemCount == 0 && !browser.playWhenReady
+            initialQueuePending = false
+            if (cue && items.isNotEmpty() &&
+                browser.isCommandAvailable(Player.COMMAND_CHANGE_MEDIA_ITEMS)
+            ) {
+                browser.setMediaItems(items, 0, 0L)
+                browser.prepare()
+            }
+            _uiState.value = _uiState.value.copy(
+                isLoadingLibrary = false,
+                librarySize = items.size,
+                library = rebuildLibraryCache(browser.currentMediaItem?.mediaId),
+                errorMessage = null
+            )
+            updatePlaybackState(browser)
+        }
+    }
+
+    private fun <T> observeResult(
+        controller: MediaController,
+        future: ListenableFuture<T>,
+        read: Long? = null,
+        accept: (T) -> Unit
+    ) {
+        future.addListener({
+            if (controller !== mediaController || !controller.isConnected ||
+                (read != null && read != libraryRead)
+            ) return@addListener
+            val result = try {
+                future.get()
+            } catch (error: Exception) {
+                showLibraryError("Unable to access the music library.")
+                return@addListener
+            }
+            accept(result)
+        }, mainExecutor)
+    }
+
+    private fun showLibraryError(message: String) {
+        libraryError = message
+        _uiState.value = _uiState.value.copy(isLoadingLibrary = false, errorMessage = message)
     }
 
     private fun updatePlaybackState(
@@ -976,22 +829,13 @@ class PlaybackViewModel(
             controller.currentPosition
                 .coerceAtLeast(0L)
 
-        val currentIndex =
-            if (
-                controller.mediaItemCount > 0
-            ) {
-                controller.currentMediaItemIndex
-            } else {
-                -1
-            }
-
-        val queue =
-            buildQueue(
-                controller =
-                    controller,
-                currentIndex =
-                    currentIndex
-            )
+        val playerIndex = if (controller.mediaItemCount > 0) {
+            controller.currentMediaItemIndex
+        } else {
+            C.INDEX_UNSET
+        }
+        val queue = buildQueue(controller, playerIndex)
+        val currentIndex = cachedQueueIndices.indexOf(playerIndex)
 
         val library =
             libraryUiModelsFor(
@@ -1009,25 +853,6 @@ class PlaybackViewModel(
 
         val previousState =
             _uiState.value
-
-        if (
-            previousState.isShuffleEnabled !=
-            shuffleEnabled ||
-            previousState.repeatMode !=
-            repeatMode
-        ) {
-            playbackPreferences
-                .edit()
-                .putBoolean(
-                    SHUFFLE_ENABLED_KEY,
-                    shuffleEnabled
-                )
-                .putInt(
-                    REPEAT_MODE_KEY,
-                    repeatMode
-                )
-                .apply()
-        }
 
         _uiState.value =
             previousState.copy(
@@ -1088,13 +913,17 @@ class PlaybackViewModel(
                     duration,
                 errorMessage =
                     controller.playerError
-                        ?.message
+                        ?.let { classifyPrimaryFailure(it.errorCode, it.cause).message }
+                        ?: libraryError
             )
 
         loadArtworkFor(
             currentItem
         )
     }
+
+    private fun MediaItem.displayDurationMs(): Long =
+        mediaMetadata.durationMs?.takeIf { it > 0L } ?: 0L
 
     private fun buildLibraryUiModels(
         mediaItems: List<MediaItem>,
@@ -1137,7 +966,7 @@ class PlaybackViewModel(
                     metadata.albumTitle
                         ?.toString()
                         .orEmpty(),
-                durationMs = 0L,
+                durationMs = mediaItem.displayDurationMs(),
                 isCurrent =
                     mediaItem.mediaId ==
                             currentMediaId,
@@ -1209,13 +1038,62 @@ class PlaybackViewModel(
         return cachedLibraryUiModels
     }
 
+    /** Read a single finite pass through the player's actual playback order. */
+    private fun readQueueOrder(controller: MediaController): List<Int> {
+        if (!controller.isCommandAvailable(Player.COMMAND_GET_TIMELINE)) return emptyList()
+        val timeline = controller.currentTimeline
+        val count = controller.mediaItemCount
+        if (count == 0 || timeline.windowCount != count) return emptyList()
+        val shuffle = controller.shuffleModeEnabled
+        if (!shuffle) return (0 until count).toList()
+
+        val indices = ArrayList<Int>(count)
+        val seen = BooleanArray(count)
+        var index = timeline.getFirstWindowIndex(true)
+        while (index in 0 until count && !seen[index]) {
+            indices.add(index)
+            seen[index] = true
+            index = timeline.getNextWindowIndex(index, Player.REPEAT_MODE_OFF, true)
+        }
+        // Never substitute playlist order for an incomplete shuffled timeline.
+        return if (indices.size == count) indices else emptyList()
+    }
+
+    private fun resolveDisplayedIndex(controller: MediaController, index: Int): Int? {
+        if (!controller.isCommandAvailable(Player.COMMAND_GET_TIMELINE)) return null
+        val playerIndex = cachedQueueIndices.getOrNull(index) ?: return null
+        if (playerIndex !in 0 until controller.mediaItemCount) return null
+        if (controller.currentTimeline !== cachedQueueTimeline ||
+            controller.shuffleModeEnabled != cachedQueueShuffle
+        ) {
+            // A stale row must never operate on a different track.
+            if (readQueueOrder(controller) != cachedQueueIndices) return null
+            val expected = cachedQueueModels.getOrNull(index)?.mediaId ?: return null
+            val actual = controller.getMediaItemAt(playerIndex).mediaId.ifBlank { playerIndex.toString() }
+            if (expected != actual) return null
+        }
+        return playerIndex
+    }
+
     private fun buildQueue(
         controller: MediaController,
         currentIndex: Int
     ): List<SongUiModel> {
-        return List(
-            controller.mediaItemCount
-        ) { index ->
+        val timeline = controller.currentTimeline
+        val shuffle = controller.shuffleModeEnabled
+        if (timeline === cachedQueueTimeline && shuffle == cachedQueueShuffle &&
+            cachedQueueIndices.size == controller.mediaItemCount
+        ) {
+            if (currentIndex == cachedQueueCurrentIndex) return cachedQueueModels
+            cachedQueueModels = cachedQueueModels.mapIndexed { row, song ->
+                val isCurrent = cachedQueueIndices[row] == currentIndex
+                if (song.isCurrent == isCurrent) song else song.copy(isCurrent = isCurrent)
+            }
+            cachedQueueCurrentIndex = currentIndex
+            return cachedQueueModels
+        }
+        val indices = readQueueOrder(controller)
+        val models = indices.map { index ->
             val mediaItem =
                 controller.getMediaItemAt(
                     index
@@ -1254,7 +1132,7 @@ class PlaybackViewModel(
                     metadata.albumTitle
                         ?.toString()
                         .orEmpty(),
-                durationMs = 0L,
+                durationMs = libraryDurationsMs[mediaItem.mediaId] ?: mediaItem.displayDurationMs(),
                 isCurrent =
                     index == currentIndex,
                 artworkUri =
@@ -1262,7 +1140,14 @@ class PlaybackViewModel(
                         ?.toString()
             )
         }
+        cachedQueueTimeline = timeline
+        cachedQueueShuffle = shuffle
+        cachedQueueCurrentIndex = currentIndex
+        cachedQueueIndices = indices
+        cachedQueueModels = models
+        return models
     }
+
     private fun loadArtworkFor(
         mediaItem: MediaItem?
     ) {
@@ -1407,6 +1292,8 @@ class PlaybackViewModel(
     }
 
     override fun onCleared() {
+        released = true
+        libraryRead++
         progressJob?.cancel()
         artworkJob?.cancel()
 
