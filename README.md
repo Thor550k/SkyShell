@@ -322,7 +322,7 @@ The library and queue are separate now. We do not discuss the incident.
 
 Designed and developed by **Skylar Ray (Sky)** under **Caelivern**.
 
-I built the original application foundation and continue to direct the project's architecture, feature requirements, implementation, testing, and release decisions. AI-assisted development tools are used for code review, implementation assistance, debugging, documentation, and automated quality assurance as part of that workflow.
+I built the original application foundation and continue to direct the project's architecture, feature requirements, implementation, testing, and release decisions. AI-assisted development tools are used for code review, debugging, documentation, and automated quality assurance as part of that workflow.
 
 SkyShell is an independent project and a practical portfolio of my work in Android development, systems troubleshooting, software reliability, and iterative engineering.
 
