@@ -1,288 +1,331 @@
-SkyShell
+# SkyShell
 
-A local-first Android music player built for people who still keep their music on-device.
+**A local-first Android music player built for people who still keep their music on-device.**
 
-SkyShell is a Kotlin + Jetpack Compose music player focused on fast local playback, a clean dark interface, customizable visuals, synchronized lyrics, Android Auto support, and a queue that does not try to become your entire library.
+SkyShell is a native Android application written in Kotlin with Jetpack Compose and AndroidX Media3. It focuses on dependable local playback, a clean and customizable interface, synchronized lyrics, Android Auto integration, and private, on-device listening analytics.
 
-Current stable development release: v0.9.0
+I started building SkyShell because I wanted a music player that treats a downloaded music collection as a first-class library, rather than a fallback for streaming. It has since grown into an independent software engineering project covering media playback, Android service lifecycles, UI design, local data management, performance optimization, and automated quality assurance.
 
-What SkyShell does
+| Project | Status |
+| --- | --- |
+| Stable development release | v0.9.0 |
+| Current development milestone | v1.0 |
+| Stabilized v1.0 baseline | Phase 12 |
+| Current engineering work | Phase 13A.1 — playback qualification and audio transitions |
+| Platform | Android 8.0+ (API 26+) |
+| Developer | Skylar Ray / Caelivern |
 
-SkyShell scans music stored on your Android device and turns it into a persistent local library while keeping the active playback queue completely separate.
+> **Development status — December 19, 2026:** v1.0 is in active development, not a final public release. The sections below describe both the existing stable player and the newer v1.0 development work. Feature availability and test results depend on the branch and revision checked out.
 
-That means you can reorder, trim, or clear Up Next without accidentally deleting your library view or rebuilding everything from scratch.
+## Features
 
-Core features
+### Local library and queue management
 
-Local music scanning through Android MediaStore
+- Scan audio stored on the device through Android MediaStore.
+- Maintain a persistent library independent of the active playback queue.
+- Reorder, remove, or clear tracks in Up Next without altering the library.
+- Retain playback preferences and shuffle behavior across sessions.
+- Exclude non-music audio such as ringtones, alarms, notifications, recordings, and podcasts from library scans.
 
-Playback powered by AndroidX Media3
+The library is your music collection. The queue is what you intend to play next. Changing one should never accidentally destroy the other.
 
-Independent Library and Queue
+### Playback and audio
 
-Reorderable Up Next queue
+- AndroidX Media3 playback with media notifications and lock-screen controls.
+- Shuffle, repeat, gapless playback, and adjustable crossfade.
+- ReplayGain track and album gain modes with clipping protection.
+- Playback service recovery and controller reconnection.
+- Audio-focus, incoming-call, Bluetooth, and headphone-disconnection handling.
 
-Shuffle and repeat controls
+Playback reliability takes priority over additional features. The current development phase is specifically focused on quantifying and resolving the remaining audio-transition issues; see [Known limitations](#known-limitations).
 
-Gapless playback support
+### Synchronized lyrics
 
-Adjustable crossfade
+SkyShell supports local `.lrc` files without requiring an online lyrics service.
 
-ReplayGain support
+In **Settings → Lyrics**, select the folder containing your lyric files using Android's document picker. The application retains read access across launches and matches files using track-title and artist metadata.
 
-Track gain
+The lyrics system supports:
 
-Album gain
+- Timestamped lines and multiple timestamps on one line.
+- Tolerant handling of malformed timestamps.
+- Flexible title and artist filename matching.
+- Automatic scrolling synchronized with playback position.
 
-Clipping protection
+### Android Auto
 
-Cached album artwork
+SkyShell integrates with Android Auto through Media3's media library service and playback session.
 
-Custom album-art shape, size, and accent-colored borders
+Supported functionality includes library browsing, search, playback controls, queue integration, album artwork, and current-track metadata. Android Auto has also been used in real-world playback testing.
 
-Synchronized .lrc lyrics
+For development or sideloaded versions, Android Auto may require **Unknown sources** in its developer settings and SkyShell to be enabled under **Customize launcher**.
 
-Configurable lyrics folder using Android's document picker
+### Personalization
 
-Android Auto media integration
+SkyShell is designed to give users control over how their music player looks and feels without compromising playback stability.
 
-Media notification and lock-screen playback controls
+Existing options include a dark glass / smoky-glass interface, configurable song-change and navigation animations, Reduce Motion, adjustable fonts, and configurable album-art shapes, sizes, and accent-colored borders.
 
-Persistent app preferences
+Built-in accent themes include:
 
-Multiple accent themes
+| Theme | Accent |
+| --- | --- |
+| Ice | Cool, light accent |
+| Glacier | Cool blue accent |
+| Forest Green | Green accent |
+| Nova Purple | `#A970FF` |
+| Isabella Red | `#A6192E` |
 
-Adjustable app font
+The active accent is shared throughout the interface, including controls, selected states, and artwork borders.
 
-Configurable screen, tab, and song-change animations
+The v1.0 development baseline expands personalization with:
 
-Reduce Motion option
+- Vesper Nexus icon collection.
+- Additional font choices and local TTF/OTF font imports.
+- Custom HEX accents and adaptive colors based on album artwork.
+- Gradient and glass appearance settings.
+- Appearance presets and more consistent settings layouts.
 
-Dark glass / smoky-glass interface styles
+### Listening history and Insights (v1.0 development)
 
-Accent themes
+SkyShell's Insights system is designed around listening data that stays on your own device.
 
-SkyShell currently includes:
+- Persistent SQLite-backed listening history.
+- Qualified play and natural-completion tracking, with safeguards against duplicate transitions and incorrect crossfade attribution.
+- Daily and monthly listening statistics.
+- Song, artist, and album rankings.
+- Searchable, paginated listening history, recaps, and generated playlists.
+- Export and restoration of listening history.
+- Controls to disable or delete listening history.
 
-Ice
+The history subsystem measures playback using elapsed, monotonic time rather than simply counting every time a song is opened or skipped. Analytics queries are cached to reduce unnecessary database work.
 
-Glacier
+## Architecture
 
-Forest Green
+SkyShell separates playback ownership, presentation, and local data management so that opening a screen, navigating the library, or changing a visual preference does not have to rebuild the playback state.
 
-Nova Purple
+```mermaid
+flowchart TB
+    UI["Jetpack Compose UI"]
+    Controller["Media controller connection"]
+    Session["Media3 session / playback service"]
+    Engine["Playback, crossfade and ReplayGain"]
+    Library["MediaStore local library"]
+    History["SQLite listening history"]
+    Lyrics["Local LRC files / SAF"]
+    Cache["Bounded artwork cache"]
+    Prefs["App preferences"]
+    Auto["Android Auto / system media controls"]
 
-Isabella Red
+    UI --> Controller --> Session --> Engine
+    Session --> Library
+    Session --> History
+    UI --> History
+    UI --> Library
+    UI --> Lyrics
+    UI --> Cache
+    UI --> Prefs
+    Auto <--> Session
+```
 
-The active accent is used throughout the interface, including controls, selected states, artwork borders, and other visual details.
+*Conceptual architecture diagram; components are logical responsibilities rather than an exact source-file inventory.*
 
-Lyrics
+| Subsystem | Engineering approach |
+| --- | --- |
+| User interface | Kotlin and Jetpack Compose; state-driven presentation and configurable themes |
+| Playback | Media3 service/session ownership, media controller connection and recovery |
+| Library | Android MediaStore scanning, separated from the active playback queue |
+| Audio processing | Crossfade timing, ReplayGain, clipping protection, and transition safeguards |
+| Listening analytics | Service-owned listening events, SQLite persistence, and cached queries |
+| Lyrics | Storage Access Framework, persisted folder permissions, and tolerant LRC parsing |
+| Artwork | Bounded in-memory LRU cache with sampled decoding and duplicate-load prevention |
+| Vehicle integration | Android Auto through Media3 media browsing and session controls |
 
-SkyShell supports synchronized .lrc lyric files stored locally.
+### Artwork caching
 
-In Settings → Lyrics, select the folder containing your .lrc files. SkyShell keeps read access to that folder across launches and matches lyrics using the current song's title and artist metadata.
+Artwork thumbnails are loaded using Android media APIs and retained in a bounded LRU memory cache.
 
-The lyrics system includes:
+The loader avoids redundant simultaneous decodes, limits decoded artwork dimensions, samples images where appropriate, and reloads artwork after eviction. The goal is smoother browsing without allowing artwork memory use to grow unchecked during large-library or long-session use.
 
-Timestamped line synchronization
+Cache information and clearing controls are available under **Settings → Storage**.
 
-Multiple timestamps on a line
+## Engineering and quality assurance
 
-Malformed timestamp handling
+SkyShell is developed in phases with defined scope, acceptance criteria, regression tests, and preserved checkpoints. Changes to playback behavior are evaluated against existing functionality before additional features are introduced.
 
-Flexible title / artist filename matching
+Validation includes:
 
-Automatic scrolling with playback position
+- JVM unit tests for isolated logic and edge cases.
+- Android instrumentation tests for service, UI, playback, and persistence behavior.
+- Regression checks for library/queue separation, shuffle, media sessions, recovery, and audio transitions.
+- Deterministic audio fixtures and PCM measurements for crossfade and ReplayGain analysis.
+- Physical-device listening, Bluetooth-disconnection testing, extended playback sessions, and Android Auto field testing.
+- Git development checkpoints, verified backups, and repeatable build procedures.
 
-Android Auto
+### Recorded automated test results
 
-SkyShell is configured as an Android Auto media application using its Media3 library and playback session.
+| Development checkpoint | JVM tests | Android instrumentation tests | Total |
+| --- | ---: | ---: | ---: |
+| Phase 12 stabilized baseline | 61 / 61 | 168 / 168 | **229 / 229** |
+| Phase 13A.1 candidate — December 19, 2026 | 63 / 63 | 180 / 180 | **243 / 243** |
 
-Current Android Auto functionality includes:
+The Phase 12 instrumentation suite also completed three full runs with **504 / 504 successful test executions**. These were repeat executions of the 168-test suite, not 504 additional distinct tests.
 
-Library browsing
+The latest Phase 13A.1 engineering report records zero failures and zero skipped tests across its final automated suites. All 168 historical Phase 12 Android test cases were retained.
 
-Search
+These results describe specific development checkpoints, not an assertion that every commit is tested or that all real-world behavior is defect-free. Android instrumentation results for Phase 13A.1 were obtained on an emulator; final physical-device qualification remains outstanding.
 
-Playback controls
+### Engineering case study: Crossfade and ReplayGain
 
-Queue/session integration
+Phase 13A.1 investigated a substantial volume dropout during crossfade handoffs and a separate transient caused by ReplayGain being synchronously reset before an asynchronous metadata lookup completed.
 
-Album artwork delivery
+The candidate implementation refined secondary-player timing and alignment, reused already-resolved gain values only when the track identity and gain settings matched, and added regression coverage for handoff timing, cancellation, and gain isolation.
 
-Current-track metadata
+PCM measurements on deterministic fixtures showed:
 
-For development or sideloaded builds, Android Auto may require Unknown sources to be enabled in Android Auto developer settings and SkyShell to be enabled in Customize Launcher.
+- The reproduced approximately 30 dB handoff dropout was eliminated by the candidate changes.
+- A pre-handoff alignment volume droop was resolved.
+- The synchronous ReplayGain reset transient was eliminated in the tested OFF, TRACK, and ALBUM modes.
+- A residual boundary dip of approximately 2.16–2.28 dB remained for broadband fixtures, and a phase-sensitive sine fixture measured a larger dip.
+- The strict 0.5 dB transition acceptance target has not been met across all fixtures.
 
-Artwork caching
+The remaining boundary behavior is explicitly documented rather than being represented as resolved simply because the automated regression suite passes.
 
-Artwork thumbnails are loaded through Android media APIs and kept in a bounded in-memory LRU cache.
+## Project history
 
-The loader:
+| Milestone | Focus |
+| --- | --- |
+| v0.8.0 | Field-tested baseline: local playback, queue management, lyrics, and Android Auto |
+| v0.9.0 | Optimization and stability: Compose recomposition, allocations, library scanning, artwork, lyrics, playback state, ReplayGain, and lifecycle cleanup |
+| Phases 08–09 | Playback connection and recovery, shuffle persistence, interruption handling, themes, and interface consistency |
+| Phase 10 | Persistent, local listening history and privacy controls |
+| Phase 11 | Insights interface, listening statistics, rankings, recaps, and history browsing |
+| Phase 12 | Advanced personalization, UI refinement, regression validation, and stabilized v1.0 development baseline |
+| Phase 13A.1 | Audio-transition diagnostics, crossfade and ReplayGain remediation, and continued playback qualification |
 
-Avoids duplicate simultaneous decodes of the same artwork
+The v0.9.0 optimization pass included an audit of all 49 Kotlin source files that existed at that milestone.
 
-Uses sampled decoding where appropriate
+The Phase 12 development checkpoint was preserved on December 15, 2026, before continuing the targeted Phase 13 playback work.
 
-Caps decoded artwork dimensions
+## Known limitations
 
-Automatically reloads artwork after cache eviction
+The following items remain under review in the v1.0 development cycle:
 
-Keeps cache size within a device-appropriate memory limit
+- **Crossfade handoff:** The Phase 13A.1 candidate substantially improves the reproduced dropout but has not met its strict boundary-discontinuity target across all test fixtures.
+- **ReplayGain:** The synchronous gain-reset transient has been addressed in the candidate; residual album-gain pre-transition bleed and high-resolution PCM compatibility require further validation.
+- **Audio interruptions:** Bluetooth disconnection and recovery have been exercised in field use. Additional wired-audio and incoming-call behavior across ringer modes require qualification.
+- **Gapless playback:** Rare track-transition delays remain under observation.
+- **Physical-device validation:** The latest Phase 13A.1 candidate still requires final on-device audio and stability qualification.
 
-The current cache can be inspected and cleared from Settings → Storage.
+## Roadmap to v1.0
 
-Built with
+- [x] Establish and optimize the field-tested playback baseline.
+- [x] Improve service recovery and controller reliability.
+- [x] Implement local listening history and Insights.
+- [x] Expand appearance customization.
+- [x] Preserve and validate the Phase 12 development baseline.
+- [ ] Phase 13: Complete playback, audio-transition, and physical-device qualification.
+- [ ] Phase 14: Performance and resource-use optimization (planned).
+- [ ] Phase 15: Release preparation and final polish (planned).
 
-Kotlin
+New features come after the foundation is dependable.
 
-Jetpack Compose
+## Technology stack
 
-AndroidX Media3
+- **Language:** Kotlin
+- **UI:** Jetpack Compose
+- **Media playback:** AndroidX Media3
+- **Media library:** Android MediaStore
+- **Background playback:** MediaSession / MediaLibraryService
+- **Local persistence:** SQLite and app preferences
+- **File access:** Android Storage Access Framework
+- **Vehicle integration:** Android Auto
+- **Build and development:** Gradle, Android Studio, JDK 17
+- **Version control:** Git and GitHub
 
-MediaStore
+### Android targets
 
-MediaSession / MediaLibraryService
+| Setting | Value |
+| --- | ---: |
+| `compileSdk` | 36 |
+| `targetSdk` | 36 |
+| `minSdk` | 26 |
 
-Android Storage Access Framework
+## Build and run
 
-Android Auto media integration
+### Requirements
 
-Android targets
-
-compileSdk: 36
-
-targetSdk: 36
-
-minSdk: 26
-
-Building SkyShell
-
-Requirements
-
-Android Studio
-
-JDK 17
-
-Android SDK 36
-
-A device or emulator running Android 8.0 / API 26 or newer
+- Android Studio
+- JDK 17
+- Android SDK 36
+- An Android 8.0 / API 26 or newer device or emulator
 
 Clone the repository:
 
+```bash
 git clone https://github.com/Thor550k/SkyShell.git
 cd SkyShell
+```
 
-Then open the project in Android Studio and allow Gradle to sync.
+Open the project in Android Studio and allow Gradle to synchronize. Use the branch or revision corresponding to the version you want to evaluate.
 
-To compile Kotlin from the command line:
+### Windows (PowerShell)
 
+```powershell
 .\gradlew :app:compileDebugKotlin --rerun-tasks
+.\gradlew :app:assembleDebug
+```
 
-To build a debug APK:
+### macOS / Linux
 
-.\gradlew assembleDebug
+```bash
+./gradlew :app:compileDebugKotlin --rerun-tasks
+./gradlew :app:assembleDebug
+```
 
-Permissions
+### Run automated tests
 
-Depending on Android version and enabled features, SkyShell may request access for:
+JVM unit tests (Windows):
 
-Local audio/media files
+```powershell
+.\gradlew :app:testDebugUnitTest --rerun-tasks
+```
 
-Notifications
+Android instrumentation tests (Windows, with an authorized device or emulator connected):
 
-Persisted read access to a user-selected lyrics folder
+```powershell
+.\gradlew :app:connectedDebugAndroidTest
+```
 
-SkyShell does not need to upload your local music library to a server in order to play it.
+On macOS / Linux, replace `.\gradlew` with `./gradlew`. Instrumentation tests may take several minutes, and the exact test count depends on the checked-out revision.
 
-Version status
+## Permissions and privacy
 
-v0.9.0 — Optimization & stability pass
+Depending on Android version and enabled functionality, SkyShell may request:
 
-The 0.9 release focused on making the existing player faster, leaner, and safer without changing the core playback architecture.
+- Access to local audio files for the music library.
+- Notifications for playback controls.
+- Persisted read access to a lyrics folder explicitly chosen by the user.
 
-Work included:
+Local playback does not require uploading your music collection to a remote server. Listening analytics are stored on-device, with controls for export, restoration, disabling, and deletion.
 
-Compose recomposition and allocation cleanup
+## Design philosophy
 
-More efficient library scanning
+- **Local music should feel first-class.** Downloaded music deserves the same attention as any streaming library.
+- **The queue is temporary. The library is not.** Clearing Up Next should never make your music disappear.
+- **Customization should not make the player fragile.** Playback stability wins every argument.
+- **Diagnose before changing code.** Reproduce an issue, preserve the working baseline, make a targeted change, and verify the result.
 
-Artwork decode/cache improvements
+The library and queue are separate now. We do not discuss the incident.
 
-Lyrics loading and parser optimization
+## About the developer
 
-Playback UI-state optimization
+Designed and developed by **Skylar Ray (Sky)** under **Caelivern**.
 
-Preference hot-path cleanup
+I built the original application foundation and continue to direct the project's architecture, feature requirements, implementation, testing, and release decisions. AI-assisted development tools are used for code review, implementation assistance, debugging, documentation, and automated quality assurance as part of that workflow.
 
-ReplayGain processing/repository cleanup
+SkyShell is an independent project and a practical portfolio of my work in Android development, systems troubleshooting, software reliability, and iterative engineering.
 
-Media-session edge-case fixes
+**Repository:** [github.com/Thor550k/SkyShell](https://github.com/Thor550k/SkyShell)
 
-Lifecycle and persisted-permission cleanup
-
-Long-session stability review
-
-Full Kotlin codebase audit
-
-All 49 Kotlin source files were reviewed during the 0.9 optimization pass.
-
-v0.8.0 — Stable field-tested baseline
-
-0.8 established the stable feature baseline used for real-world playback testing, including Android Auto, lyrics, queue management, and extended playback sessions.
-
-Current project direction
-
-SkyShell's next major milestone is v1.0.
-
-The focus between 0.9 and 1.0 is:
-
-Project/package organization
-
-Naming consistency
-
-Removing dead or redundant code
-
-Splitting genuinely oversized files where useful
-
-Additional polish
-
-Regression testing
-
-Maintaining the stable playback behavior established in 0.8 and optimized in 0.9
-
-New features come after the foundation is clean and dependable.
-
-Philosophy
-
-SkyShell is intentionally built around a few simple ideas:
-
-Local music should feel first-class.Your downloaded library should not be treated like a fallback mode.
-
-The queue is temporary. The library is not.Clearing Up Next should never make your music disappear.
-
-Customization should not make the player fragile.Visual options are welcome; playback stability wins every argument.
-
-Code changes come last when troubleshooting playback.The demon does not get fed casually.
-
-Development lore
-
-Library and Queue are separate now. We do not discuss the incident.
-
-Album-art thumbnails share a cache so scrolling does not repeatedly decode the same images.
-
-The accent-colored artwork border follows whichever theme is active.
-
-At one point a ReplayGain optimization accidentally introduced a Media3 ByteBuffer self-copy crash. It was found, isolated, and evicted from the premises.
-
-Credits
-
-Designed and developed by Sky.
-
-And, in the immortal words of a highly qualified external reviewer:
-
-it plays fuckin music
-
-Repository
-
-https://github.com/Thor550k/SkyShell
+*Per aspera ad astra.*
