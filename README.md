@@ -70,7 +70,9 @@ Glacier
 
 Forest Green
 
-Mel Purple
+Nova Purple
+
+Isabella Red
 
 The active accent is used throughout the interface, including controls, selected states, artwork borders, and other visual details.
 
@@ -267,8 +269,6 @@ Development lore
 
 Library and Queue are separate now. We do not discuss the incident.
 
-Mel Purple was added before SkyShell's first official showcase.
-
 Album-art thumbnails share a cache so scrolling does not repeatedly decode the same images.
 
 The accent-colored artwork border follows whichever theme is active.
@@ -278,8 +278,6 @@ At one point a ReplayGain optimization accidentally introduced a Media3 ByteBuff
 Credits
 
 Designed and developed by Sky.
-
-Special thanks to Mel — inspiration behind Mel Purple and the first official SkyShell showcase.
 
 And, in the immortal words of a highly qualified external reviewer:
 
