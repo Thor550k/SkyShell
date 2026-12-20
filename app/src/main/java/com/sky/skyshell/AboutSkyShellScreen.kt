@@ -2,6 +2,7 @@ package com.sky.skyshell
 
 import android.content.Context
 import android.os.Build
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -14,6 +15,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
@@ -23,7 +26,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -294,28 +301,52 @@ private fun AboutHeroCard(
             modifier =
                 Modifier.padding(20.dp)
         ) {
-            Text(
-                text =
-                    "SkyShell",
-                fontSize = 30.sp,
-                fontWeight =
-                    FontWeight.Bold,
-                color =
-                    accentColor
-            )
+            Row(
+                verticalAlignment =
+                    Alignment.CenterVertically
+            ) {
+                Image(
+                    bitmap =
+                        ImageBitmap.imageResource(
+                            id = R.drawable.skyshell_logo_master
+                        ),
+                    contentDescription =
+                        "SkyShell logo",
+                    modifier = Modifier
+                        .size(width = 76.dp, height = 50.dp),
+                    contentScale =
+                        ContentScale.Fit,
+                    filterQuality =
+                        FilterQuality.None
+                )
 
-            Spacer(
-                modifier =
-                    Modifier.height(5.dp)
-            )
+                Spacer(
+                    modifier =
+                        Modifier.width(14.dp)
+                )
 
-            Text(
-                text =
-                    "A local music player designed and built by Sky.",
-                fontSize = 16.sp,
-                color =
-                    Color.White
-            )
+                Column {
+                    Text(
+                        text =
+                            "SkyShell",
+                        fontSize = 30.sp,
+                        fontWeight =
+                            FontWeight.Bold,
+                        color =
+                            accentColor
+                    )
+
+                    Text(
+                        text =
+                            versionLabel,
+                        fontSize = 14.sp,
+                        fontWeight =
+                            FontWeight.Bold,
+                        color =
+                            AboutSettingsSecondaryText
+                    )
+                }
+            }
 
             Spacer(
                 modifier =
@@ -324,12 +355,10 @@ private fun AboutHeroCard(
 
             Text(
                 text =
-                    versionLabel,
-                fontSize = 14.sp,
-                fontWeight =
-                    FontWeight.Bold,
+                    "A local music player designed and built by Sky.",
+                fontSize = 16.sp,
                 color =
-                    AboutSettingsSecondaryText
+                    Color.White
             )
         }
     }

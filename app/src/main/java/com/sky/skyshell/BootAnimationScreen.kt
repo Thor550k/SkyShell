@@ -23,9 +23,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -226,8 +228,8 @@ fun BootAnimationScreen(
                 Arrangement.Center
         ) {
             Image(
-                painter =
-                    painterResource(
+                bitmap =
+                    ImageBitmap.imageResource(
                         id =
                             R.drawable
                                 .skyshell_logo_master
@@ -235,7 +237,7 @@ fun BootAnimationScreen(
                 contentDescription =
                     "SkyShell logo",
                 modifier = Modifier
-                    .size(230.dp)
+                    .size(width = 216.dp, height = 142.dp)
                     .graphicsLayer {
                         alpha =
                             logoAlpha
@@ -247,7 +249,9 @@ fun BootAnimationScreen(
                             logoScale
                     },
                 contentScale =
-                    ContentScale.Fit
+                    ContentScale.Fit,
+                filterQuality =
+                    FilterQuality.None
             )
 
             Spacer(

@@ -14,6 +14,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import com.sky.skyshell.ui.theme.skyBackdrop
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -40,7 +41,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -669,27 +674,44 @@ private fun SettingsMainPage(
                 bottom = 0.dp
             )
     ) {
-        Text(
-            text = "Settings",
-            fontSize = 36.sp,
-            fontWeight =
-                FontWeight.Bold,
-            color =
-                accentColor
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Settings",
+                    fontSize = 36.sp,
+                    fontWeight =
+                        FontWeight.Bold,
+                    color =
+                        accentColor
+                )
 
-        Spacer(
-            modifier =
-                Modifier.height(6.dp)
-        )
+                Spacer(
+                    modifier =
+                        Modifier.height(6.dp)
+                )
 
-        Text(
-            text =
-                "Customize SkyShell",
-            fontSize = 15.sp,
-            color =
-                SettingsSecondaryText
-        )
+                Text(
+                    text =
+                        "Customize SkyShell",
+                    fontSize = 15.sp,
+                    color =
+                        SettingsSecondaryText
+                )
+            }
+
+            Image(
+                bitmap = ImageBitmap.imageResource(id = R.drawable.skyshell_logo_master),
+                contentDescription = "SkyShell logo",
+                modifier = Modifier
+                    .width(54.dp)
+                    .height(36.dp),
+                contentScale = ContentScale.Fit,
+                filterQuality = FilterQuality.None
+            )
+        }
 
         Spacer(
             modifier =

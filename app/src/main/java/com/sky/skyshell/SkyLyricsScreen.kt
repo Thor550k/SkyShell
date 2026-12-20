@@ -49,11 +49,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -595,7 +597,7 @@ private fun BrandHeader(
             .headingColor
 
     Image(
-        painter = painterResource(
+        bitmap = ImageBitmap.imageResource(
             id = R.drawable.skyshell_logo_master
         ),
         contentDescription =
@@ -603,7 +605,9 @@ private fun BrandHeader(
         modifier =
             Modifier.size(logoSize),
         contentScale =
-            ContentScale.Fit
+            ContentScale.Fit,
+        filterQuality =
+            FilterQuality.None
     )
 
     Text(
