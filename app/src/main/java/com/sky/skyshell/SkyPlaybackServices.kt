@@ -184,7 +184,7 @@ class SkyPlaybackService : MediaLibraryService() {
     private val continuation = QueueContinuation()
     private var editingQueue = false
     private val recovery = PrimaryRecovery(mainHandler, { player }) { owner ->
-        // Join D1's existing tail request, including a refresh already in flight.
+        // Join the existing queue-continuation tail request, including a refresh already in flight.
         maybeAppendContinuationItems(owner)
         atContinuationBoundary(owner) && pendingContinuation?.let(continuation::isCurrent) == true
     }
@@ -1264,7 +1264,7 @@ class SkyPlaybackService : MediaLibraryService() {
         val generation = ++libraryGeneration
 
         if (refresh) {
-            // Invalidate only the outstanding lookup, never the D1 history or clear flag.
+            // Invalidate only the outstanding lookup, never the queue-continuation history or clear flag.
             // A pending tail must join this scan. An exhausted tail waits for a player event.
             val rejoin = pendingContinuation?.let(continuation::isCurrent) == true
             pendingContinuation = null
