@@ -5,6 +5,10 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import com.sky.skyshell.model.Song
 
+internal const val EXTRA_SIZE = "com.sky.skyshell.extra.SIZE"
+internal const val EXTRA_ADDED = "com.sky.skyshell.extra.ADDED"
+internal const val EXTRA_ALBUM_ARTIST = "com.sky.skyshell.extra.ALBUM_ARTIST"
+
 const val EXTRA_REPLAY_GAIN_TRACK_DB =
     "com.sky.skyshell.extra.REPLAY_GAIN_TRACK_DB"
 
@@ -39,11 +43,17 @@ fun Song.toMediaItem(): MediaItem {
                 "Unknown album"
             }
 
-    val replayGainExtras =
-        buildReplayGainExtras()
+    val extras = if (sizeBytes > 0 || addedSeconds > 0 || !albumArtist.isNullOrBlank()) {
+        (buildReplayGainExtras() ?: Bundle()).apply {
+            putLong(EXTRA_SIZE, sizeBytes)
+            putLong(EXTRA_ADDED, addedSeconds)
+            putString(EXTRA_ALBUM_ARTIST, albumArtist.orEmpty())
+        }
+    } else buildReplayGainExtras()
 
     val metadata =
         MediaMetadata.Builder()
+            .setDurationMs(durationMs.takeIf { it > 0L })
             .setTitle(
                 safeTitle
             )
@@ -72,9 +82,9 @@ fun Song.toMediaItem(): MediaItem {
                 MediaMetadata.MEDIA_TYPE_MUSIC
             )
             .apply {
-                if (replayGainExtras != null) {
+                if (extras != null) {
                     setExtras(
-                        replayGainExtras
+                        extras
                     )
                 }
             }

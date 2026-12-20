@@ -227,7 +227,7 @@ fun AboutSkyShellSettingsScreen(
                 title =
                     "Made to feel like SkyShell",
                 body =
-                    "Custom Listen, MiniPlayer, Lyrics, Library, and Queue screens • Ice, Glacier, Forest Green, and Mel Purple accents • Adjustable artwork shape, size, and theme border • Tap-to-play, drag-to-reorder, and Clear Up Next"
+                    "Custom Listen, MiniPlayer, Lyrics, Library, and Queue screens • Ice, Glacier, Forest Green, Nova Purple, and Isabella Red accents • Adjustable artwork shape, size, and theme border • Tap-to-play, drag-to-reorder, and Clear Up Next"
             )
         }
 
@@ -248,7 +248,7 @@ fun AboutSkyShellSettingsScreen(
                     "Development lore",
                 body =
                     "• Queue and Library are separate now. We do not discuss the incident.\n\n" +
-                            "• Mel Purple was added before SkyShell’s first official showcase.\n\n" +
+                            "• The accent now called Nova Purple was added before SkyShell’s first official showcase.\n\n" +
                             "• Album-art thumbnails share a cache so scrolling does not repeatedly decode the same images.\n\n" +
                             "• The accent-colored artwork border follows whichever theme is active."
             )
@@ -507,7 +507,7 @@ private fun AboutCreditsCard(
 
             Text(
                 text =
-                    "Special thanks to Mel — inspiration behind Mel Purple and the first official SkyShell showcase.",
+                    "Special thanks to Mel — inspiration behind Nova Purple and the first official SkyShell showcase.",
                 fontSize = 15.sp,
                 color =
                     Color.White

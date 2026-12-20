@@ -15,5 +15,8 @@ data class Song(
     val replayGainTrackDb: Float? = null,
     val replayGainAlbumDb: Float? = null,
     val replayGainTrackPeak: Float? = null,
-    val replayGainAlbumPeak: Float? = null
+    val replayGainAlbumPeak: Float? = null,
+    val albumArtist: String? = null,
+    val sizeBytes: Long = 0,
+    val addedSeconds: Long = 0
 )

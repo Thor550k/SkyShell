@@ -1,5 +1,14 @@
 package com.sky.skyshell
 
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.ui.platform.LocalDensity
+import com.sky.skyshell.history.*
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -26,6 +35,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import com.sky.skyshell.ui.theme.skyBackdrop
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -71,6 +81,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sky.skyshell.playback.PlaybackViewModel
 import com.sky.skyshell.ui.theme.LocalSkyShellAccent
@@ -137,6 +149,7 @@ private const val SCREEN_LIBRARY = 1
 private const val SCREEN_LYRICS = 2
 private const val SCREEN_QUEUE = 3
 private const val SCREEN_SETTINGS = 4
+private const val SCREEN_INSIGHTS = 5
 
 class MainActivity : ComponentActivity() {
 
@@ -303,9 +316,7 @@ private fun AudioPermissionScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                backgroundColor
-            )
+            .skyBackdrop(backgroundColor)
             .padding(
                 horizontal = 24.dp,
                 vertical = 28.dp
@@ -476,9 +487,9 @@ private fun AudioPermissionScreen(
                         colors =
                             ButtonDefaults.buttonColors(
                                 containerColor =
-                                    accentColor,
+                            accentState.surfaceColor,
                                 contentColor =
-                                    Color.Black
+                            accentState.onBaseColor
                             )
                     ) {
                         Text(
@@ -523,7 +534,13 @@ fun SkyShellApp(
     playbackViewModel:
     PlaybackViewModel = viewModel()
 ) {
-    var selectedScreen by remember {
+    val activity = LocalContext.current as? ComponentActivity
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        if (activity?.isChangingConfigurations != true) playbackViewModel.onAppBackgrounded()
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { playbackViewModel.onAppForegrounded() }
+
+    var selectedScreen by rememberSaveable {
         mutableIntStateOf(
             SCREEN_LISTEN
         )
@@ -546,26 +563,31 @@ fun SkyShellApp(
                 Configuration
                     .ORIENTATION_LANDSCAPE
 
-    if (isLandscape) {
-        SkyShellLandscapeLayout(
-            selectedScreen =
-                selectedScreen,
-            onScreenSelected = {
-                selectedScreen = it
-            },
-            playbackViewModel =
-                playbackViewModel
-        )
-    } else {
-        SkyShellPortraitLayout(
-            selectedScreen =
-                selectedScreen,
-            onScreenSelected = {
-                selectedScreen = it
-            },
-            playbackViewModel =
-                playbackViewModel
-        )
+    CompositionLocalProvider(
+        LocalInsightState provides rememberSaveableStateHolder(),
+        LocalSkyShellAccent provides com.sky.skyshell.ui.theme.adaptiveAccent(playbackViewModel)
+    ) {
+        if (isLandscape) {
+            SkyShellLandscapeLayout(
+                selectedScreen =
+                    selectedScreen,
+                onScreenSelected = {
+                    selectedScreen = it
+                },
+                playbackViewModel =
+                    playbackViewModel
+            )
+        } else {
+            SkyShellPortraitLayout(
+                selectedScreen =
+                    selectedScreen,
+                onScreenSelected = {
+                    selectedScreen = it
+                },
+                playbackViewModel =
+                    playbackViewModel
+            )
+        }
     }
 }
 @Composable
@@ -594,9 +616,7 @@ private fun SkyShellPortraitLayout(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(
-                    backgroundColor
-                )
+                .skyBackdrop(backgroundColor)
                 .padding(
                     innerPadding
                 )
@@ -667,9 +687,7 @@ private fun SkyShellLandscapeLayout(
         modifier =
             Modifier
                 .fillMaxSize()
-                .background(
-                    backgroundColor
-                )
+                .skyBackdrop(backgroundColor)
     ) {
         SkyShellNavigationRail(
             selectedScreen =
@@ -682,9 +700,7 @@ private fun SkyShellLandscapeLayout(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxSize()
-                .background(
-                    backgroundColor
-                )
+                .skyBackdrop(backgroundColor)
         ) {
             SkyShellScreenContent(
                 selectedScreen =
@@ -782,8 +798,8 @@ private fun SkyShellScreenContent(
                 modifier,
             transitionSpec = {
                 val movingForward =
-                    targetState >
-                            initialState
+                    destinations.indexOfFirst { it.screen == targetState } >
+                        destinations.indexOfFirst { it.screen == initialState }
 
                 val contentTransform =
                     when (tabAnimation) {
@@ -1060,11 +1076,24 @@ private fun SkyShellScreenContent(
                     )
                 }
 
+                SCREEN_INSIGHTS -> LocalInsightState.current.SaveableStateProvider("insights") {
+                    InsightsScreen(playbackViewModel)
+                }
+
                 SCREEN_SETTINGS -> {
-                    SettingsScreen(
-                        modifier =
-                            Modifier.fillMaxSize()
-                    )
+                    // Keep a dependable route to remove an unreadable imported typeface.
+                    val font = LocalSkyShellFont.current
+                    val style = androidx.compose.material3.LocalTextStyle
+                    val safe = if (font.vault?.active != null)
+                        style.current.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Default)
+                    else style.current
+                    val typography = if (font.vault?.active != null) com.sky.skyshell.ui.theme.Typography
+                        else androidx.compose.material3.MaterialTheme.typography
+                    androidx.compose.material3.MaterialTheme(typography = typography) {
+                        CompositionLocalProvider(style provides safe) {
+                            SettingsScreen(Modifier.fillMaxSize(), playbackViewModel)
+                        }
+                    }
                 }
 
                 else -> {
@@ -1080,74 +1109,32 @@ private fun SkyShellScreenContent(
     }
 }
 
+private data class Destination(val screen: Int, val icon: Symbol, val label: String)
+
+private val destinations = listOf(
+    Destination(SCREEN_LISTEN, Symbol.Listen, "Listen"),
+    Destination(SCREEN_LIBRARY, Symbol.Library, "Library"),
+    Destination(SCREEN_LYRICS, Symbol.Lyrics, "Lyrics"),
+    Destination(SCREEN_QUEUE, Symbol.Queue, "Queue"),
+    Destination(SCREEN_INSIGHTS, Symbol.Insights, "Insights"),
+    Destination(SCREEN_SETTINGS, Symbol.Settings, "Settings")
+)
+
 @Composable
-private fun SkyShellNavigationBar(
-    selectedScreen: Int,
-    onScreenSelected: (Int) -> Unit
-) {
-    NavigationBar(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(
-                start = 10.dp,
-                end = 10.dp,
-                bottom = 6.dp
-            )
-            .skyShellGlass(),
-        containerColor =
-            Color.Transparent,
-        tonalElevation =
-            0.dp
-    ) {
-        SkyShellNavigationBarItem(
-            screen = SCREEN_LISTEN,
-            selectedScreen =
-                selectedScreen,
-            icon = "▶",
-            label = "Listen",
-            onScreenSelected =
-                onScreenSelected
-        )
-
-        SkyShellNavigationBarItem(
-            screen = SCREEN_LIBRARY,
-            selectedScreen =
-                selectedScreen,
-            icon = "☰",
-            label = "Library",
-            onScreenSelected =
-                onScreenSelected
-        )
-
-        SkyShellNavigationBarItem(
-            screen = SCREEN_LYRICS,
-            selectedScreen =
-                selectedScreen,
-            icon = "♫",
-            label = "Lyrics",
-            onScreenSelected =
-                onScreenSelected
-        )
-
-        SkyShellNavigationBarItem(
-            screen = SCREEN_QUEUE,
-            selectedScreen =
-                selectedScreen,
-            icon = "≡",
-            label = "Queue",
-            onScreenSelected =
-                onScreenSelected
-        )
-
-        SkyShellNavigationBarItem(
-            screen = SCREEN_SETTINGS,
-            selectedScreen =
-                selectedScreen,
-            icon = "⚙",
-            label = "Settings",
-            onScreenSelected =
-                onScreenSelected
-        )
+private fun SkyShellNavigationBar(selectedScreen: Int, onScreenSelected: (Int) -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth().navigationBarsPadding()
+        .padding(start = 10.dp, end = 10.dp, bottom = 6.dp).skyShellGlass()) {
+        val split = maxWidth < 320.dp || maxWidth < 325.dp * LocalDensity.current.fontScale
+        Column {
+            destinations.chunked(if (split) 3 else 6).forEach { row ->
+                NavigationBar(containerColor = Color.Transparent, tonalElevation = 0.dp,
+                    windowInsets = WindowInsets(0), modifier = if (split) Modifier.height(64.dp) else Modifier) {
+                    row.forEach {
+                        SkyShellNavigationBarItem(it.screen, selectedScreen, it.icon, it.label, onScreenSelected)
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -1155,7 +1142,7 @@ private fun SkyShellNavigationBar(
 private fun RowScope.SkyShellNavigationBarItem(
     screen: Int,
     selectedScreen: Int,
-    icon: String,
+    icon: Symbol,
     label: String,
     onScreenSelected: (Int) -> Unit
 ) {
@@ -1165,7 +1152,7 @@ private fun RowScope.SkyShellNavigationBarItem(
     val accentColor =
         LocalSkyShellAccent
             .current
-            .accentColor
+            .graphicColor
 
     NavigationBarItem(
         selected =
@@ -1176,11 +1163,8 @@ private fun RowScope.SkyShellNavigationBarItem(
             )
         },
         icon = {
-            NavigationIcon(
-                text = icon,
-                selected =
-                    isSelected
-            )
+            Vesper(icon, if (isSelected) LocalSkyShellAccent.current.controlColor else SecondaryText,
+                describe = false)
         },
         label = {
             NavigationLabel(
@@ -1216,55 +1200,11 @@ private fun SkyShellNavigationRail(
         containerColor =
             Color.Transparent
     ) {
-        SkyShellNavigationRailItem(
-            screen = SCREEN_LISTEN,
-            selectedScreen =
-                selectedScreen,
-            icon = "▶",
-            label = "Listen",
-            onScreenSelected =
-                onScreenSelected
-        )
-
-        SkyShellNavigationRailItem(
-            screen = SCREEN_LIBRARY,
-            selectedScreen =
-                selectedScreen,
-            icon = "☰",
-            label = "Library",
-            onScreenSelected =
-                onScreenSelected
-        )
-
-        SkyShellNavigationRailItem(
-            screen = SCREEN_LYRICS,
-            selectedScreen =
-                selectedScreen,
-            icon = "♫",
-            label = "Lyrics",
-            onScreenSelected =
-                onScreenSelected
-        )
-
-        SkyShellNavigationRailItem(
-            screen = SCREEN_QUEUE,
-            selectedScreen =
-                selectedScreen,
-            icon = "≡",
-            label = "Queue",
-            onScreenSelected =
-                onScreenSelected
-        )
-
-        SkyShellNavigationRailItem(
-            screen = SCREEN_SETTINGS,
-            selectedScreen =
-                selectedScreen,
-            icon = "⚙",
-            label = "Settings",
-            onScreenSelected =
-                onScreenSelected
-        )
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            destinations.forEach {
+                SkyShellNavigationRailItem(it.screen, selectedScreen, it.icon, it.label, onScreenSelected)
+            }
+        }
     }
 }
 
@@ -1272,7 +1212,7 @@ private fun SkyShellNavigationRail(
 private fun SkyShellNavigationRailItem(
     screen: Int,
     selectedScreen: Int,
-    icon: String,
+    icon: Symbol,
     label: String,
     onScreenSelected: (Int) -> Unit
 ) {
@@ -1282,7 +1222,7 @@ private fun SkyShellNavigationRailItem(
     val accentColor =
         LocalSkyShellAccent
             .current
-            .accentColor
+            .graphicColor
 
     NavigationRailItem(
         selected =
@@ -1293,11 +1233,8 @@ private fun SkyShellNavigationRailItem(
             )
         },
         icon = {
-            NavigationIcon(
-                text = icon,
-                selected =
-                    isSelected
-            )
+            Vesper(icon, if (isSelected) LocalSkyShellAccent.current.controlColor else SecondaryText,
+                describe = false)
         },
         label = {
             NavigationLabel(
@@ -1317,27 +1254,6 @@ private fun SkyShellNavigationRailItem(
 }
 
 @Composable
-private fun NavigationIcon(
-    text: String,
-    selected: Boolean
-) {
-    val accentColor =
-        LocalSkyShellAccent
-            .current
-            .accentColor
-
-    Text(
-        text = text,
-        color =
-            if (selected) {
-                accentColor
-            } else {
-                SecondaryText
-            }
-    )
-}
-
-@Composable
 private fun NavigationLabel(
     text: String,
     selected: Boolean
@@ -1345,11 +1261,13 @@ private fun NavigationLabel(
     val accentColor =
         LocalSkyShellAccent
             .current
-            .accentColor
+            .controlLabelColor
 
     Text(
         text = text,
-        fontSize = 11.sp,
+        fontFamily = if (LocalSkyShellFont.current.vault?.active != null)
+            androidx.compose.ui.text.font.FontFamily.Default else null,
+        autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 11.sp),
         maxLines = 1,
         color =
             if (selected) {

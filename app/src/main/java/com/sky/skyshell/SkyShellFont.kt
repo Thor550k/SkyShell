@@ -3,7 +3,7 @@ package com.sky.skyshell.ui.theme
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.Font
@@ -63,7 +63,8 @@ private val InterFontFamily =
 data class SkyShellFontState(
     val fontFamily: FontFamily,
     val selectedFontName: String,
-    val setFont: (String) -> Unit
+    val setFont: (String) -> Unit,
+    val vault: FontVault? = null
 )
 
 val LocalSkyShellFont =
@@ -78,7 +79,7 @@ val LocalSkyShellFont =
     }
 
 @Composable
-fun rememberSkyShellFontState():
+fun rememberSkyShellFontState(source: FontVault? = LocalFontVault.current):
         SkyShellFontState {
     val context =
         LocalContext.current
@@ -91,23 +92,12 @@ fun rememberSkyShellFontState():
             )
         }
 
-    val selectedFontState =
-        remember {
-            mutableStateOf(
-                normalizeFontName(
-                    preferences.getString(
-                        FONT_CHOICE_KEY,
-                        FONT_SYSTEM
-                    )
-                )
-            )
-        }
-
-    val selectedFontName =
-        selectedFontState.value
-
-    val fontFamily =
-        when (selectedFontName) {
+    val vault = source ?: remember(preferences) {
+        FontVault(preferences, java.io.File(context.noBackupFilesDir, "typefaces-v1"))
+    }
+    LaunchedEffect(vault) { vault.restore() }
+    val selectedFontName = if (vault.active != null) vault.selected else normalizeFontName(vault.selected)
+    val fontFamily = vault.active ?: when (selectedFontName) {
             FONT_SERIF ->
                 FontFamily.Serif
 
@@ -124,43 +114,12 @@ fun rememberSkyShellFontState():
                 FontFamily.Default
         }
 
-    return remember(
-        fontFamily,
-        selectedFontName,
-        preferences
-    ) {
-        SkyShellFontState(
-            fontFamily =
-                fontFamily,
-            selectedFontName =
-                selectedFontName,
-            setFont = { newFontName ->
-                val safeFontName =
-                    normalizeFontName(
-                        newFontName
-                    )
-
-                if (
-                    safeFontName !=
-                    selectedFontState.value
-                ) {
-                    selectedFontState.value =
-                        safeFontName
-
-                    preferences
-                        .edit()
-                        .putString(
-                            FONT_CHOICE_KEY,
-                            safeFontName
-                        )
-                        .apply()
-                }
-            }
-        )
+    return remember(fontFamily, selectedFontName, vault) {
+        SkyShellFontState(fontFamily, selectedFontName, { vault.select(it) }, vault)
     }
 }
 
-private fun normalizeFontName(
+internal fun normalizeFontName(
     fontName: String?
 ): String {
     return when (fontName) {

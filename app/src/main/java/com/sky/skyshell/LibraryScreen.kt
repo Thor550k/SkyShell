@@ -1,5 +1,6 @@
 package com.sky.skyshell
 
+import com.sky.skyshell.ui.theme.skyBackdrop
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -105,7 +106,7 @@ private fun LibraryContent(
         LocalSkyShellAccent.current
 
     val accentColor =
-        accentState.accentColor
+        accentState.headingColor
 
     val libraryBackground =
         if (accentState.usesSmokyGlass) {
@@ -166,9 +167,7 @@ private fun LibraryContent(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(
-                libraryBackground
-            )
+            .skyBackdrop(libraryBackground)
             .padding(
                 start = 20.dp,
                 top = 18.dp,
@@ -552,7 +551,7 @@ private fun LibrarySongCard(
             .accentColor
 
     val activeCardColor =
-        accentColor.copy(
+        LocalSkyShellAccent.current.baseColor.copy(
             alpha = 0.12f
         )
 

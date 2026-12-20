@@ -2,6 +2,7 @@ package com.sky.skyshell
 
 import android.net.Uri
 import androidx.compose.foundation.Image
+import com.sky.skyshell.ui.theme.skyBackdrop
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -27,7 +28,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -162,7 +162,7 @@ fun QueueScreen(
 }
 
 @Composable
-private fun QueueContent(
+internal fun QueueContent(
     modifier: Modifier,
     uiState: PlaybackUiState,
     artworkLoader: ArtworkLoader,
@@ -175,7 +175,7 @@ private fun QueueContent(
         LocalSkyShellAccent.current
 
     val accentColor =
-        accentState.accentColor
+        accentState.headingColor
 
     val queueBackground =
         if (accentState.usesSmokyGlass) {
@@ -187,9 +187,7 @@ private fun QueueContent(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(
-                queueBackground
-            )
+            .skyBackdrop(queueBackground)
             .padding(
                 start = 20.dp,
                 top = 18.dp,
@@ -229,6 +227,7 @@ private fun QueueContent(
                     uiState.queue,
                 activeIndex =
                     uiState.currentIndex,
+                shuffleEnabled = uiState.isShuffleEnabled,
                 artworkLoader =
                     artworkLoader,
                 onTrackClick =
@@ -255,7 +254,7 @@ private fun QueueSummaryRow(
     val accentColor =
         LocalSkyShellAccent
             .current
-            .accentColor
+            .headingColor
 
     val canClearUpNext =
         uiState.currentIndex >= 0 &&
@@ -344,391 +343,286 @@ private fun QueueSummary(
     )
 }
 
+private data class QueueDragSession(
+    val entryKey: String,
+    val sourceEntries: List<QueueEntry>,
+    val sourceActiveIndex: Int,
+    val startIndex: Int,
+    val previewEntries: List<QueueEntry>
+)
+
 @Composable
 private fun QueueList(
     queue: List<SongUiModel>,
     activeIndex: Int,
+    shuffleEnabled: Boolean,
     artworkLoader: ArtworkLoader,
     onTrackClick: (Int) -> Unit,
     onMoveTrack: (Int, Int) -> Unit,
     onRemoveTrack: (Int) -> Unit
 ) {
-    val listState =
-        rememberLazyListState()
+    val listState = rememberLazyListState()
 
-    val queueEntries =
-        remember(
-            queue
+    val queueEntries = remember(queue) {
+        buildQueueEntries(queue)
+    }
+
+    val indexByKey = remember(queueEntries) {
+        queueEntries.mapIndexed { index, entry ->
+            entry.key to index
+        }.toMap()
+    }
+
+    val activeEntryKey = queueEntries.getOrNull(activeIndex)?.key
+
+    // A mode change retires the preview even if shuffle leaves every row in place.
+    var dragSession by remember(shuffleEnabled) {
+        mutableStateOf<QueueDragSession?>(null)
+    }
+
+    var draggedOffsetY by remember(shuffleEnabled) {
+        mutableFloatStateOf(0f)
+    }
+
+    val latestQueueEntries by rememberUpdatedState(queueEntries)
+    val latestIndexByKey by rememberUpdatedState(indexByKey)
+    val latestActiveIndex by rememberUpdatedState(activeIndex)
+    val latestShuffleEnabled by rememberUpdatedState(shuffleEnabled)
+    val latestOnTrackClick by rememberUpdatedState(onTrackClick)
+    val latestOnMoveTrack by rememberUpdatedState(onMoveTrack)
+    val latestOnRemoveTrack by rememberUpdatedState(onRemoveTrack)
+
+    // Only a valid, in-progress drag may override the playback queue.
+    // Outside a drag, the ViewModel's queue is the source of truth.
+    val validDrag = dragSession?.takeIf { session ->
+        session.sourceEntries == queueEntries &&
+                session.sourceActiveIndex == activeIndex
+    }
+
+    val displayedQueue = validDrag?.previewEntries ?: queueEntries
+
+    // A track transition or external queue edit invalidates the drag's indices.
+    LaunchedEffect(queueEntries, activeIndex) {
+        val session = dragSession
+        if (
+            session != null &&
+            (session.sourceEntries != queueEntries ||
+                    session.sourceActiveIndex != activeIndex)
         ) {
-            buildQueueEntries(
-                queue
-            )
-        }
-
-    val activeEntryKey =
-        queueEntries.getOrNull(
-            activeIndex
-        )?.key
-
-    var displayedQueue by
-    remember {
-        mutableStateOf(
-            queueEntries
-        )
-    }
-
-    var draggedEntryKey by
-    remember {
-        mutableStateOf<String?>(
-            null
-        )
-    }
-
-    var dragStartIndex by
-    remember {
-        mutableIntStateOf(
-            -1
-        )
-    }
-
-    var draggedOffsetY by
-    remember {
-        mutableFloatStateOf(
-            0f
-        )
-    }
-
-    val latestDisplayedQueue by
-    rememberUpdatedState(
-        displayedQueue
-    )
-
-    val latestQueueEntries by
-    rememberUpdatedState(
-        queueEntries
-    )
-
-    LaunchedEffect(
-        queueEntries
-    ) {
-        if (draggedEntryKey == null) {
-            displayedQueue =
-                queueEntries
+            dragSession = null
+            draggedOffsetY = 0f
         }
     }
 
     LazyColumn(
-        state =
-            listState,
-        modifier =
-            Modifier.fillMaxSize(),
-        verticalArrangement =
-            Arrangement.spacedBy(10.dp)
+        state = listState,
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         itemsIndexed(
-            items =
-                displayedQueue,
-            key = {
-                    _,
-                    entry ->
-
-                entry.key
-            }
+            items = displayedQueue,
+            key = { _, entry -> entry.key }
         ) { index, entry ->
-            val song =
-                entry.song
-
-            val isDragging =
-                draggedEntryKey ==
-                        entry.key
+            val isDragging = validDrag?.entryKey == entry.key
+            val isActive = entry.key == activeEntryKey
+            val dragEnabled = !shuffleEnabled && !isActive
 
             QueueTrackCard(
-                song =
-                    song,
-                trackNumber =
-                    index + 1,
-                isActive =
-                    entry.key ==
-                            activeEntryKey,
-                artworkLoader =
-                    artworkLoader,
-                isDragging =
-                    isDragging,
+                song = entry.song,
+                trackNumber = index + 1,
+                isActive = isActive,
+                artworkLoader = artworkLoader,
+                isDragging = isDragging,
                 modifier = Modifier
-                    .zIndex(
-                        if (isDragging) {
-                            1f
-                        } else {
-                            0f
-                        }
-                    )
+                    .zIndex(if (isDragging) 1f else 0f)
                     .graphicsLayer {
                         translationY =
-                            if (isDragging) {
-                                draggedOffsetY
-                            } else {
-                                0f
-                            }
-
+                            if (isDragging) draggedOffsetY else 0f
                         shadowElevation =
-                            if (isDragging) {
-                                18f
-                            } else {
-                                0f
-                            }
-
+                            if (isDragging) 18f else 0f
                         scaleX =
-                            if (isDragging) {
-                                1.02f
-                            } else {
-                                1f
-                            }
-
+                            if (isDragging) 1.02f else 1f
                         scaleY =
-                            if (isDragging) {
-                                1.02f
-                            } else {
-                                1f
-                            }
+                            if (isDragging) 1.02f else 1f
                     },
-                dragEnabled =
-                    entry.key !=
-                            activeEntryKey,
-                dragHandleModifier =
-                    if (
-                        entry.key ==
-                        activeEntryKey
-                    ) {
-                        Modifier
-                    } else {
-                        Modifier.pointerInput(
-                            entry.key,
-                            activeEntryKey
-                        ) {
-                            detectVerticalDragGestures(
-                                onDragStart = {
-                                    draggedEntryKey =
-                                        entry.key
+                dragEnabled = dragEnabled,
+                dragHandleModifier = if (!dragEnabled) {
+                    Modifier
+                } else {
+                    Modifier.pointerInput(entry.key, activeEntryKey) {
+                        detectVerticalDragGestures(
+                            onDragStart = {
+                                val source = latestQueueEntries
+                                val sourceActiveIndex = latestActiveIndex
+                                val startIndex = latestIndexByKey[entry.key]
 
-                                    dragStartIndex =
-                                        latestDisplayedQueue
-                                            .indexOfFirst {
-                                                it.key ==
-                                                        entry.key
-                                            }
-
-                                    draggedOffsetY =
-                                        0f
-                                },
-                                onVerticalDrag = {
-                                        change,
-                                        dragAmount ->
-
-                                    change.consume()
-
-                                    draggedOffsetY +=
-                                        dragAmount
-
-                                    val workingQueue =
-                                        latestDisplayedQueue
-
-                                    val currentIndex =
-                                        workingQueue
-                                            .indexOfFirst {
-                                                it.key ==
-                                                        entry.key
-                                            }
-
-                                    if (currentIndex < 0) {
-                                        return@detectVerticalDragGestures
-                                    }
-
-                                    val visibleItems =
-                                        listState
-                                            .layoutInfo
-                                            .visibleItemsInfo
-
-                                    val currentItemInfo =
-                                        visibleItems
-                                            .firstOrNull {
-                                                it.key ==
-                                                        entry.key
-                                            }
-                                            ?: return@detectVerticalDragGestures
-
-                                    val activeDisplayedIndex =
-                                        workingQueue
-                                            .indexOfFirst {
-                                                it.key ==
-                                                        activeEntryKey
-                                            }
-
-                                    val movingDown =
-                                        dragAmount > 0f
-
-                                    val targetIndex =
-                                        if (movingDown) {
-                                            currentIndex + 1
-                                        } else {
-                                            currentIndex - 1
-                                        }
-
-                                    if (
-                                        targetIndex !in
-                                        workingQueue.indices ||
-                                        targetIndex ==
-                                        activeDisplayedIndex ||
-                                        currentIndex ==
-                                        activeDisplayedIndex
-                                    ) {
-                                        return@detectVerticalDragGestures
-                                    }
-
-                                    val targetEntryKey =
-                                        workingQueue[
-                                            targetIndex
-                                        ].key
-
-                                    val targetItemInfo =
-                                        visibleItems
-                                            .firstOrNull {
-                                                it.key ==
-                                                        targetEntryKey
-                                            }
-                                            ?: return@detectVerticalDragGestures
-
-                                    val draggedCenter =
-                                        currentItemInfo.offset +
-                                                draggedOffsetY +
-                                                currentItemInfo.size /
-                                                2f
-
-                                    val targetCenter =
-                                        targetItemInfo.offset +
-                                                targetItemInfo.size /
-                                                2f
-
-                                    val crossedTargetCenter =
-                                        if (movingDown) {
-                                            draggedCenter >=
-                                                    targetCenter
-                                        } else {
-                                            draggedCenter <=
-                                                    targetCenter
-                                        }
-
-                                    if (!crossedTargetCenter) {
-                                        return@detectVerticalDragGestures
-                                    }
-
-                                    val reorderedQueue =
-                                        workingQueue
-                                            .toMutableList()
-
-                                    val movedEntry =
-                                        reorderedQueue
-                                            .removeAt(
-                                                currentIndex
-                                            )
-
-                                    reorderedQueue.add(
-                                        targetIndex,
-                                        movedEntry
+                                if (
+                                    !latestShuffleEnabled &&
+                                    dragSession == null &&
+                                    startIndex != null &&
+                                    startIndex != sourceActiveIndex
+                                ) {
+                                    draggedOffsetY = 0f
+                                    dragSession = QueueDragSession(
+                                        entryKey = entry.key,
+                                        sourceEntries = source,
+                                        sourceActiveIndex = sourceActiveIndex,
+                                        startIndex = startIndex,
+                                        previewEntries = source
                                     )
+                                }
+                            },
+                            onVerticalDrag = { change, dragAmount ->
+                                val session = dragSession
+                                    ?: return@detectVerticalDragGestures
 
-                                    draggedOffsetY +=
-                                        (
-                                                currentItemInfo.offset -
-                                                        targetItemInfo.offset
-                                                )
+                                if (
+                                    latestShuffleEnabled ||
+                                    session.entryKey != entry.key ||
+                                    session.sourceEntries != latestQueueEntries ||
+                                    session.sourceActiveIndex != latestActiveIndex
+                                ) {
+                                    return@detectVerticalDragGestures
+                                }
 
-                                    displayedQueue =
-                                        reorderedQueue
-                                },
-                                onDragEnd = {
-                                    val finalIndex =
-                                        latestDisplayedQueue
-                                            .indexOfFirst {
-                                                it.key ==
-                                                        entry.key
-                                            }
+                                change.consume()
+                                draggedOffsetY += dragAmount
+
+                                val workingQueue = session.previewEntries
+                                val currentIndex = workingQueue.indexOfFirst {
+                                    it.key == entry.key
+                                }
+
+                                if (currentIndex < 0 || dragAmount == 0f) {
+                                    return@detectVerticalDragGestures
+                                }
+
+                                val movingDown = dragAmount > 0f
+                                val targetIndex = if (movingDown) {
+                                    currentIndex + 1
+                                } else {
+                                    currentIndex - 1
+                                }
+
+                                // Preserve the existing rule: do not move or
+                                // cross the currently selected track.
+                                if (
+                                    targetIndex !in workingQueue.indices ||
+                                    targetIndex == session.sourceActiveIndex ||
+                                    currentIndex == session.sourceActiveIndex
+                                ) {
+                                    return@detectVerticalDragGestures
+                                }
+
+                                val visibleItems =
+                                    listState.layoutInfo.visibleItemsInfo
+
+                                val currentItemInfo = visibleItems.firstOrNull {
+                                    it.key == entry.key
+                                } ?: return@detectVerticalDragGestures
+
+                                val targetKey = workingQueue[targetIndex].key
+                                val targetItemInfo = visibleItems.firstOrNull {
+                                    it.key == targetKey
+                                } ?: return@detectVerticalDragGestures
+
+                                // A fast drag can arrive before the LazyColumn
+                                // has laid out the previous reorder.
+                                if (
+                                    currentItemInfo.index != currentIndex ||
+                                    targetItemInfo.index != targetIndex
+                                ) {
+                                    return@detectVerticalDragGestures
+                                }
+
+                                val draggedCenter = currentItemInfo.offset +
+                                        draggedOffsetY + currentItemInfo.size / 2f
+
+                                val targetCenter = targetItemInfo.offset +
+                                        targetItemInfo.size / 2f
+
+                                val crossedTargetCenter = if (movingDown) {
+                                    draggedCenter >= targetCenter
+                                } else {
+                                    draggedCenter <= targetCenter
+                                }
+
+                                if (!crossedTargetCenter) {
+                                    return@detectVerticalDragGestures
+                                }
+
+                                val reorderedQueue = workingQueue.toMutableList()
+                                val movedEntry = reorderedQueue.removeAt(currentIndex)
+                                reorderedQueue.add(targetIndex, movedEntry)
+
+                                draggedOffsetY +=
+                                    currentItemInfo.offset - targetItemInfo.offset
+
+                                dragSession = session.copy(
+                                    previewEntries = reorderedQueue
+                                )
+                            },
+                            onDragEnd = {
+                                val session = dragSession
+
+                                if (session != null && session.entryKey == entry.key) {
+                                    val sourceStillValid =
+                                        !latestShuffleEnabled &&
+                                                session.sourceEntries == latestQueueEntries &&
+                                                session.sourceActiveIndex == latestActiveIndex
+
+                                    val finalIndex = session.previewEntries.indexOfFirst {
+                                        it.key == entry.key
+                                    }
+
+                                    // Discard the preview even when a move is
+                                    // rejected or does not change the queue.
+                                    dragSession = null
+                                    draggedOffsetY = 0f
 
                                     if (
-                                        dragStartIndex >= 0 &&
-                                        finalIndex >= 0 &&
-                                        dragStartIndex !=
-                                        finalIndex
+                                        sourceStillValid &&
+                                        session.startIndex in latestQueueEntries.indices &&
+                                        finalIndex in latestQueueEntries.indices &&
+                                        session.startIndex != finalIndex
                                     ) {
-                                        onMoveTrack(
-                                            dragStartIndex,
+                                        latestOnMoveTrack(
+                                            session.startIndex,
                                             finalIndex
                                         )
                                     }
-
-                                    draggedEntryKey =
-                                        null
-
-                                    dragStartIndex =
-                                        -1
-
-                                    draggedOffsetY =
-                                        0f
-                                },
-                                onDragCancel = {
-                                    displayedQueue =
-                                        latestQueueEntries
-
-                                    draggedEntryKey =
-                                        null
-
-                                    dragStartIndex =
-                                        -1
-
-                                    draggedOffsetY =
-                                        0f
                                 }
-                            )
-                        }
-                    },
-                onClick = {
-                    val realIndex =
-                        latestQueueEntries
-                            .indexOfFirst {
-                                it.key ==
-                                        entry.key
+                            },
+                            onDragCancel = {
+                                if (dragSession?.entryKey == entry.key) {
+                                    dragSession = null
+                                    draggedOffsetY = 0f
+                                }
                             }
-
-                    if (realIndex >= 0) {
-                        onTrackClick(
-                            realIndex
                         )
                     }
                 },
+                onClick = {
+                    if (dragSession == null) {
+                        latestIndexByKey[entry.key]?.let { realIndex ->
+                            latestOnTrackClick(realIndex)
+                        }
+                    }
+                },
                 onRemove = {
-                    val realIndex =
-                        latestQueueEntries
-                            .indexOfFirst {
-                                it.key ==
-                                        entry.key
+                    if (dragSession == null) {
+                        latestIndexByKey[entry.key]?.let { realIndex ->
+                            if (realIndex != latestActiveIndex) {
+                                latestOnRemoveTrack(realIndex)
                             }
-
-                    if (realIndex >= 0) {
-                        onRemoveTrack(
-                            realIndex
-                        )
+                        }
                     }
                 }
             )
         }
 
-        item(
-            key =
-                "queue_bottom_space"
-        ) {
-            Spacer(
-                modifier =
-                    Modifier.height(18.dp)
-            )
+        item(key = "queue_bottom_space") {
+            Spacer(modifier = Modifier.height(18.dp))
         }
     }
 }
@@ -769,7 +663,7 @@ private fun QueueTrackCard(
         }
 
     val activeCardColor =
-        accentColor.copy(
+        LocalSkyShellAccent.current.baseColor.copy(
             alpha = 0.12f
         )
 
@@ -956,10 +850,7 @@ private fun QueueArtwork(
     isActive: Boolean,
     artworkLoader: ArtworkLoader
 ) {
-    val accentColor =
-        LocalSkyShellAccent
-            .current
-            .accentColor
+    val accent = LocalSkyShellAccent.current
 
     val albumArtState =
         LocalSkyShellAlbumArt.current
@@ -1024,7 +915,7 @@ private fun QueueArtwork(
             )
             .background(
                 if (borderEnabled) {
-                    accentColor
+                    accent.graphicColor
                 } else {
                     Color.Transparent
                 }
@@ -1081,7 +972,7 @@ private fun QueueArtwork(
                     fontWeight =
                         FontWeight.Bold,
                     color =
-                        accentColor
+                        accent.controlColor
                 )
             }
         }
@@ -1103,7 +994,7 @@ private fun QueueArtwork(
                 )
                 .background(
                     if (isActive) {
-                        accentColor
+                        accent.surfaceColor
                     } else {
                         Color.Black.copy(
                             alpha = 0.78f
@@ -1139,7 +1030,7 @@ private fun QueueArtwork(
                     FontWeight.Bold,
                 color =
                     if (isActive) {
-                        Color.Black
+                        accent.onBaseColor
                     } else {
                         Color.White
                     },

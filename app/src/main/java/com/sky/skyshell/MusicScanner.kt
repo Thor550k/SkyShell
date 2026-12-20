@@ -66,6 +66,11 @@ class MusicScanner(
                 add(
                     MediaStore.Audio.Media.DISPLAY_NAME
                 )
+                add(MediaStore.Audio.Media.SIZE)
+                add(MediaStore.Audio.Media.DATE_ADDED)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    add(MediaStore.Audio.Media.ALBUM_ARTIST)
+                }
 
                 if (
                     Build.VERSION.SDK_INT >=
@@ -169,6 +174,13 @@ class MusicScanner(
                         )
                     }
 
+                val sizeColumn = cursor.getColumnIndex(MediaStore.Audio.Media.SIZE)
+                val addedColumn = cursor.getColumnIndex(MediaStore.Audio.Media.DATE_ADDED)
+                val albumArtistColumn = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R)
+                    cursor.getColumnIndex(MediaStore.Audio.Media.ALBUM_ARTIST) else -1
+                fun nonNegative(index: Int) = if (index < 0 || cursor.isNull(index)) 0L
+                    else cursor.getLong(index).coerceAtLeast(0)
+
                 while (cursor.moveToNext()) {
                     val id =
                         cursor.getLong(
@@ -198,10 +210,8 @@ class MusicScanner(
                             albumIdColumn
                         )
 
-                    val duration =
-                        cursor.getLong(
-                            durationColumn
-                        )
+                    val duration = if (cursor.isNull(durationColumn)) 0L
+                        else cursor.getLong(durationColumn).coerceAtLeast(0L)
 
                     val displayName =
                         if (displayNameColumn >= 0) {
@@ -252,14 +262,17 @@ class MusicScanner(
                             album = album,
                             durationMs = duration,
                             contentUri = songUri,
-                            albumArtUri = albumArtUri
+                            albumArtUri = albumArtUri,
+                            albumArtist = if (albumArtistColumn >= 0) cursor.getString(albumArtistColumn) else null,
+                            sizeBytes = nonNegative(sizeColumn),
+                            addedSeconds = nonNegative(addedColumn)
                         )
                     )
                 }
 
                 songs
             }
-            ?: emptyList()
+            ?: throw java.io.IOException("MediaStore did not return a music library cursor.")
     }
 
     private fun shouldExcludeAudio(

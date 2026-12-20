@@ -13,6 +13,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import com.sky.skyshell.ui.theme.skyBackdrop
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -24,6 +25,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -37,6 +40,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -68,6 +73,8 @@ private const val SETTINGS_PAGE_LIBRARY =
 
 private const val SETTINGS_PAGE_STORAGE =
     "storage"
+
+private const val SETTINGS_PAGE_HISTORY = "listening_history"
 
 private const val SETTINGS_PAGE_ABOUT =
     "about"
@@ -129,6 +136,12 @@ private val settingsCategories =
             title = "Storage",
             description =
                 "Cache, artwork, and local app data"
+        ),
+        SettingsCategory(
+            id = SETTINGS_PAGE_HISTORY,
+            icon = "◷",
+            title = "Listening History",
+            description = "Tracking, backups and privacy"
         ),
         SettingsCategory(
             id = SETTINGS_PAGE_ABOUT,
@@ -367,6 +380,7 @@ fun SettingsScreen(
             when (targetPage) {
                 SETTINGS_PAGE_APPEARANCE -> {
                     AppearanceSettingsScreen(
+                        miniPlayerVisible = hasMiniPlayer(playbackViewModel),
                         modifier =
                             Modifier.fillMaxSize(),
                         onBack = {
@@ -558,6 +572,10 @@ fun SettingsScreen(
                     )
                 }
 
+                SETTINGS_PAGE_HISTORY -> com.sky.skyshell.history.HistorySettings {
+                    currentPage = SETTINGS_PAGE_MAIN
+                }
+
                 SETTINGS_PAGE_ABOUT -> {
                     AboutSkyShellSettingsScreen(
                         modifier =
@@ -597,6 +615,7 @@ fun SettingsScreen(
                         )
                     } else {
                         SettingsMainPage(
+                            miniPlayerVisible = hasMiniPlayer(playbackViewModel),
                             modifier =
                                 Modifier.fillMaxSize(),
                             onCategoryClick = {
@@ -613,8 +632,15 @@ fun SettingsScreen(
 }
 
 @Composable
+private fun hasMiniPlayer(model: PlaybackViewModel): Boolean {
+    val state by model.uiState.collectAsStateWithLifecycle()
+    return state.isConnected && state.currentIndex in state.queue.indices
+}
+
+@Composable
 private fun SettingsMainPage(
     modifier: Modifier,
+    miniPlayerVisible: Boolean,
     onCategoryClick: (
         SettingsCategory
     ) -> Unit
@@ -623,7 +649,7 @@ private fun SettingsMainPage(
         LocalSkyShellAccent.current
 
     val accentColor =
-        accentState.accentColor
+        accentState.headingColor
 
     val settingsBackground =
         if (accentState.usesSmokyGlass) {
@@ -635,9 +661,7 @@ private fun SettingsMainPage(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(
-                settingsBackground
-            )
+            .skyBackdrop(settingsBackground)
             .padding(
                 start = 20.dp,
                 top = 18.dp,
@@ -673,12 +697,8 @@ private fun SettingsMainPage(
         )
 
         LazyColumn(
-            modifier =
-                Modifier.fillMaxSize(),
-            contentPadding =
-                PaddingValues(
-                    bottom = 190.dp
-                ),
+            modifier = Modifier.settingsNavigationViewport(miniPlayerVisible),
+            contentPadding = PaddingValues(bottom = 14.dp),
             verticalArrangement =
                 Arrangement.spacedBy(10.dp)
         ) {
@@ -689,9 +709,10 @@ private fun SettingsMainPage(
                     category.id
                 }
             ) { category ->
-                SettingsCategoryCard(
-                    category =
-                        category,
+                SettingsNavigationCard(
+                    icon = category.icon,
+                    title = category.title,
+                    description = category.description,
                     onClick = {
                         onCategoryClick(
                             category
@@ -703,82 +724,49 @@ private fun SettingsMainPage(
     }
 }
 
+// End the viewport above the overlay so scrolling text never draws through its glass.
+internal fun Modifier.settingsNavigationViewport(miniPlayerVisible: Boolean) =
+    fillMaxSize().padding(bottom = if (miniPlayerVisible) 88.dp else 0.dp)
+
 @Composable
-private fun SettingsCategoryCard(
-    category: SettingsCategory,
+internal fun SettingsNavigationCard(
+    icon: String,
+    title: String,
+    description: String,
     onClick: () -> Unit
 ) {
-    val accentColor =
-        LocalSkyShellAccent
-            .current
-            .accentColor
-
-    Box(
+    val density = LocalDensity.current
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             .skyShellGlass()
-            .clickable(
-                onClick =
-                    onClick
-            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 15.dp)
+            // The taller original row had three 24sp lines and a 3dp gap.
+            // Use a floor only. Long text and accessibility sizes can grow.
+            .heightIn(min = 75.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(
-                    horizontal = 16.dp,
-                    vertical = 15.dp
-                ),
-            verticalAlignment =
-                Alignment.CenterVertically
-        ) {
-            Text(
-                text =
-                    category.icon,
-                fontSize = 24.sp,
-                fontWeight =
-                    FontWeight.Bold,
-                color =
-                    accentColor
-            )
-
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(
-                        start = 15.dp
-                    )
-            ) {
-                Text(
-                    text =
-                        category.title,
-                    fontSize = 17.sp,
-                    fontWeight =
-                        FontWeight.Bold,
-                    color =
-                        Color.White
-                )
-
-                Spacer(
-                    modifier =
-                        Modifier.height(3.dp)
-                )
-
-                Text(
-                    text =
-                        category.description,
-                    fontSize = 14.sp,
-                    color =
-                        SettingsSecondaryText
-                )
-            }
-
-            Text(
-                text = "›",
-                fontSize = 28.sp,
-                color =
-                    SettingsSecondaryText
-            )
+        Text(
+            text = icon,
+            // The two-letter App Font glyph needs both characters on one line.
+            modifier = Modifier.width(36.dp * density.fontScale.coerceAtLeast(1f)),
+            textAlign = TextAlign.Center,
+            fontSize = 24.sp,
+            fontWeight = FontWeight.Bold,
+            color = LocalSkyShellAccent.current.accentColor
+        )
+        Column(Modifier.weight(1f).padding(start = 15.dp)) {
+            Text(title, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            Spacer(Modifier.height(3.dp))
+            Text(description, fontSize = 14.sp, color = SettingsSecondaryText)
         }
+        Text(
+            text = "›",
+            modifier = Modifier.width(with(density) { 18.sp.toDp() }),
+            textAlign = TextAlign.Center,
+            fontSize = 28.sp,
+            color = SettingsSecondaryText
+        )
     }
 }

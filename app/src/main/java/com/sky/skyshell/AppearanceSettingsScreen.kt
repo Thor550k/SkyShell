@@ -13,6 +13,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import com.sky.skyshell.ui.theme.skyBackdrop
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -53,6 +54,8 @@ private val AppearanceBackground =
 
 private val AppearanceSecondaryText =
     Color(0xFFB8B8B8)
+
+private const val APPEARANCE_PAGE_PRESETS = "presets"
 
 private const val APPEARANCE_PAGE_MAIN =
     "main"
@@ -125,12 +128,14 @@ private val appearanceOptions =
             title = "Animations",
             description =
                 "Transitions, fades, and motion effects"
-        )
+        ),
+        AppearanceOption(APPEARANCE_PAGE_PRESETS, "◇", "Presets", "Save and restore your appearance")
     )
 
 @Composable
 fun AppearanceSettingsScreen(
     modifier: Modifier = Modifier,
+    miniPlayerVisible: Boolean = false,
     onBack: () -> Unit
 ) {
     var currentPage by rememberSaveable {
@@ -349,6 +354,7 @@ fun AppearanceSettingsScreen(
                 "AppearancePageTransition"
         ) { targetPage ->
             when (targetPage) {
+                APPEARANCE_PAGE_PRESETS -> PresetScreen { currentPage = APPEARANCE_PAGE_MAIN }
                 APPEARANCE_PAGE_ACCENT -> {
                     AccentColorScreen(
                         modifier =
@@ -417,6 +423,7 @@ fun AppearanceSettingsScreen(
 
                 else -> {
                     AppearanceMainPage(
+                        miniPlayerVisible = miniPlayerVisible,
                         modifier =
                             Modifier.fillMaxSize(),
                         onBack =
@@ -424,6 +431,7 @@ fun AppearanceSettingsScreen(
                         onOptionClick = {
                                 option ->
                             when (option.id) {
+                                APPEARANCE_PAGE_PRESETS -> currentPage = option.id
                                 APPEARANCE_PAGE_ACCENT -> {
                                     currentPage =
                                         APPEARANCE_PAGE_ACCENT
@@ -486,15 +494,14 @@ private fun GlassStyleScreen(
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
-            .background(
-                appearanceBackground
-            ),
+            .skyBackdrop(appearanceBackground)
+            .padding(bottom = 88.dp),
         contentPadding =
             PaddingValues(
                 start = 20.dp,
                 top = 18.dp,
                 end = 20.dp,
-                bottom = 190.dp
+                bottom = 102.dp
             ),
         verticalArrangement =
             Arrangement.spacedBy(10.dp)
@@ -584,6 +591,11 @@ private fun GlassStyleScreen(
                     )
                 }
             )
+        }
+
+        accentState.store?.let { store ->
+            item(key = "glass_slider") { GlassOptions(store) }
+            item(key = "gradient") { BackgroundOptions(store) }
         }
 
         item(
@@ -738,9 +750,7 @@ private fun PlannedThemeScreen(
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
-            .background(
-                appearanceBackground
-            ),
+            .skyBackdrop(appearanceBackground),
         contentPadding =
             PaddingValues(
                 start = 20.dp,
@@ -917,6 +927,7 @@ private fun PlannedThemeScreen(
 @Composable
 private fun AppearanceMainPage(
     modifier: Modifier,
+    miniPlayerVisible: Boolean,
     onBack: () -> Unit,
     onOptionClick: (
         AppearanceOption
@@ -938,9 +949,7 @@ private fun AppearanceMainPage(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(
-                appearanceBackground
-            )
+            .skyBackdrop(appearanceBackground)
             .padding(
                 start = 20.dp,
                 top = 18.dp,
@@ -991,12 +1000,8 @@ private fun AppearanceMainPage(
         )
 
         LazyColumn(
-            modifier =
-                Modifier.fillMaxSize(),
-            contentPadding =
-                PaddingValues(
-                    bottom = 190.dp
-                ),
+            modifier = Modifier.settingsNavigationViewport(miniPlayerVisible),
+            contentPadding = PaddingValues(bottom = 14.dp),
             verticalArrangement =
                 Arrangement.spacedBy(10.dp)
         ) {
@@ -1007,8 +1012,10 @@ private fun AppearanceMainPage(
                     option.id
                 }
             ) { option ->
-                AppearanceOptionCard(
-                    option = option,
+                SettingsNavigationCard(
+                    icon = option.icon,
+                    title = option.title,
+                    description = option.description,
                     onClick = {
                         onOptionClick(
                             option
@@ -1016,81 +1023,6 @@ private fun AppearanceMainPage(
                     }
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun AppearanceOptionCard(
-    option: AppearanceOption,
-    onClick: () -> Unit
-) {
-    val accentColor =
-        LocalSkyShellAccent
-            .current
-            .accentColor
-
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .skyShellGlass()
-            .clickable(
-                onClick = onClick
-            )
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(
-                    horizontal = 16.dp,
-                    vertical = 15.dp
-                ),
-            verticalAlignment =
-                Alignment.CenterVertically
-        ) {
-            Text(
-                text = option.icon,
-                fontSize = 24.sp,
-                fontWeight =
-                    FontWeight.Bold,
-                color = accentColor
-            )
-
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(
-                        start = 15.dp
-                    )
-            ) {
-                Text(
-                    text = option.title,
-                    fontSize = 17.sp,
-                    fontWeight =
-                        FontWeight.Bold,
-                    color = Color.White
-                )
-
-                Spacer(
-                    modifier =
-                        Modifier.height(3.dp)
-                )
-
-                Text(
-                    text =
-                        option.description,
-                    fontSize = 14.sp,
-                    color =
-                        AppearanceSecondaryText
-                )
-            }
-
-            Text(
-                text = "›",
-                fontSize = 28.sp,
-                color =
-                    AppearanceSecondaryText
-            )
         }
     }
 }

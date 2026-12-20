@@ -1,5 +1,6 @@
 package com.sky.skyshell
 
+import com.sky.skyshell.ui.theme.skyBackdrop
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -17,6 +18,8 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -26,12 +29,15 @@ import androidx.compose.ui.unit.sp
 import com.sky.skyshell.ui.theme.ACCENT_FOREST
 import com.sky.skyshell.ui.theme.ACCENT_GLACIER
 import com.sky.skyshell.ui.theme.ACCENT_ICE
-import com.sky.skyshell.ui.theme.ACCENT_MEL_PURPLE
+import com.sky.skyshell.ui.theme.ACCENT_NOVA_PURPLE
+import com.sky.skyshell.ui.theme.ACCENT_ISABELLA_RED
 import com.sky.skyshell.ui.theme.LocalSkyShellAccent
 import com.sky.skyshell.ui.theme.SkyShellForestGreen
 import com.sky.skyshell.ui.theme.SkyShellGlacierBlue
 import com.sky.skyshell.ui.theme.SkyShellIceBlue
-import com.sky.skyshell.ui.theme.SkyShellMelPurple
+import com.sky.skyshell.ui.theme.SkyShellNovaPurple
+import com.sky.skyshell.ui.theme.SkyShellIsabellaRed
+import com.sky.skyshell.ui.theme.onGlass
 import com.sky.skyshell.ui.theme.skyShellGlass
 
 private val AccentBackground =
@@ -79,15 +85,21 @@ private enum class AccentChoice(
             SkyShellForestGreen
     ),
 
-    MEL_PURPLE(
+    NOVA_PURPLE(
         storedName =
-            ACCENT_MEL_PURPLE,
+            ACCENT_NOVA_PURPLE,
         displayName =
-            "Mel Purple",
+            "Nova Purple",
         description =
-            "Soft violet made especially for Mel",
+            "Soft violet inspired by the cosmos.",
         previewColor =
-            SkyShellMelPurple
+            SkyShellNovaPurple
+    ),
+    ISABELLA_RED(
+        storedName = ACCENT_ISABELLA_RED,
+        displayName = "Isabella Red",
+        description = "Blood Red",
+        previewColor = SkyShellIsabellaRed
     )
 }
 
@@ -96,6 +108,11 @@ fun AccentColorScreen(
     modifier: Modifier = Modifier,
     onBack: () -> Unit
 ) {
+    val custom = rememberSaveable { mutableStateOf(false) }
+    if (custom.value) {
+        CustomColors { custom.value = false }
+        return
+    }
     val accentState =
         LocalSkyShellAccent.current
 
@@ -115,14 +132,13 @@ fun AccentColorScreen(
                 choice.storedName ==
                         accentState.selectedAccentName
             }
-            ?: AccentChoice.ICE
+
 
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(
-                accentBackground
-            )
+            .skyBackdrop(accentBackground)
+            .padding(bottom = 88.dp)
             .verticalScroll(
                 rememberScrollState()
             )
@@ -220,9 +236,17 @@ fun AccentColorScreen(
                 }
         }
 
+        Option("Custom colors") { custom.value = true }
+        accentState.store?.let { store ->
+            Option(if (store.adaptive) "Artwork accent · On" else "Artwork accent · Off", selected = store.adaptive) {
+                store.useArtwork(!store.adaptive)
+            }
+            Hint("Use the current cover when available. Your fixed color remains the fallback.")
+        }
+        accentState.store?.colors?.get(accentState.selectedAccentName)?.let { Hint("${it.name} · #${it.hex}") }
         Spacer(
             modifier =
-                Modifier.height(220.dp)
+                Modifier.height(132.dp)
         )
     }
 }
@@ -234,6 +258,7 @@ private fun AccentChoiceCard(
     selectedCardColor: Color,
     onClick: () -> Unit
 ) {
+    val highlight = choice.previewColor.onGlass(LocalSkyShellAccent.current.usesSmokyGlass)
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -283,7 +308,7 @@ private fun AccentChoiceCard(
                         FontWeight.Bold,
                     color =
                         if (selected) {
-                            choice.previewColor
+                            highlight
                         } else {
                             Color.White
                         }
@@ -315,7 +340,7 @@ private fun AccentChoiceCard(
                 colors =
                     RadioButtonDefaults.colors(
                         selectedColor =
-                            choice.previewColor,
+                            highlight,
                         unselectedColor =
                             AccentSecondaryText
                     )
