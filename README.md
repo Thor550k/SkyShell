@@ -12,17 +12,17 @@ I started building SkyShell because I wanted a music player that treats a downlo
 
 | Project | Status |
 | --- | --- |
-| Stable tagged release | v0.9.0 |
-| Published `main` baseline | **v1.0 development — Phase 12 stabilized baseline + v1.0 branding** |
+| Historical stable release | v0.9.0 (August 2026) |
+| Current public development milestone (`main`) | **SkyShell v1.0 Beta 1** (Phase 12 stabilized baseline + v1.0 branding) |
 | Active engineering work (unpublished local branch) | Phase 13A.1 — playback qualification and audio transitions (`phase-13a1-audio-handoff`, local WIP) |
 | Platform | Android 8.0+ (API 26+) |
 | Developer | Skylar Ray / Caelivern |
 
-> **Development status — December 19, 2026:** v1.0 is in active development, not a final public release. The published `main` branch contains the **stabilized Phase 12 v1.0 baseline** with the v1.0 pixel-art cassette branding and documentation updates. **Phase 13A.1 audio-handoff changes are not merged into `main`** and remain isolated on an unpublished local branch pending physical-device qualification and review of residual audio discontinuities.
+> **Development status — December 19, 2026:** The current public development milestone on `main` is **SkyShell v1.0 Beta 1** (the stabilized Phase 12 baseline with the v1.0 pixel-art cassette branding and documentation updates), while **v0.9.0** remains the historical August 2026 tagged release. Final v1.0 physical-device qualification is not yet complete: **Phase 13A.1 audio-handoff changes are not merged into `main`** and remain isolated on an unpublished local branch pending physical-device qualification and review of residual audio discontinuities.
 
 ## Screenshots
 
-Captured from the live branded SkyShell v1.0 application on an Android emulator (`Medium_Phone_API_37.0`) using local FLAC audio and synchronized `.lrc` lyrics:
+Captured from the live branded **SkyShell v1.0 Beta 1** build on an Android emulator (`Medium_Phone_API_37.0`) using local FLAC audio and synchronized `.lrc` lyrics:
 
 | Now Playing | Library | Lyrics | Insights | Appearance |
 | :---: | :---: | :---: | :---: | :---: |
@@ -89,7 +89,7 @@ Built-in accent themes include:
 
 The active accent is shared throughout the interface, including controls, selected states, and artwork borders.
 
-The published Phase 12 v1.0 baseline expands personalization with:
+The published **SkyShell v1.0 Beta 1** (Phase 12) baseline expands personalization with:
 
 - Vesper Nexus icon collection.
 - Additional font choices and local TTF/OTF font imports.
@@ -97,7 +97,7 @@ The published Phase 12 v1.0 baseline expands personalization with:
 - Gradient and glass appearance settings.
 - Appearance presets and more consistent settings layouts.
 
-### Listening history and Insights (published in Phase 12 baseline)
+### Listening history and Insights (SkyShell v1.0 Beta 1 / Phase 12)
 
 SkyShell's Insights system is designed around listening data that stays on your own device (see [docs/ListeningHistory.md](docs/ListeningHistory.md) for the storage, counting policy, and binary backup specification).
 
@@ -177,12 +177,12 @@ Validation includes:
 
 | Development checkpoint | Branch status | JVM tests | Android instrumentation tests | Total |
 | --- | --- | ---: | ---: | ---: |
-| Phase 12 stabilized baseline (+ v1.0 branding) | **Published on `main`** | 61 / 61 | 168 / 168 | **229 / 229** |
+| SkyShell v1.0 Beta 1 (Phase 12 stabilized baseline + v1.0 branding) | **Published on `main`** | 61 / 61 | 168 / 168 | **229 / 229** |
 | Phase 13A.1 candidate — December 19, 2026 | Unpublished local WIP (`phase-13a1-audio-handoff`) | 63 / 63 | 180 / 180 | **243 / 243** |
 
-The Phase 12 instrumentation suite also completed three full repeat runs with **504 / 504 successful test executions** (three executions of the 168-test suite, not 504 additional distinct tests), and was re-executed in full (**229 / 229**) on the published `main` candidate after v1.0 branding integration.
+The Phase 12 instrumentation suite also completed three full repeat runs with **504 / 504 successful test executions** (three executions of the 168-test suite, not 504 additional distinct tests), and was re-executed in full (**229 / 229**) on the published `main` (**SkyShell v1.0 Beta 1**) build after v1.0 branding integration.
 
-The separate unpublished Phase 13A.1 candidate records **243 / 243** passing automated tests on an Android emulator with zero failures and zero skipped tests, retaining all 168 historical Phase 12 Android test cases. Final physical-device qualification for Phase 13A.1 remains outstanding, so those changes are intentionally kept off `main`.
+The separate unpublished Phase 13A.1 candidate records **243 / 243** passing automated tests on an Android emulator with zero failures and zero skipped tests, retaining all 168 historical Phase 12 Android test cases. Final v1.0 physical-device qualification remains outstanding, so Phase 13A.1 changes are intentionally kept off `main`.
 
 These results describe specific verified checkpoints, not an assertion that every commit is tested or that all real-world behavior is defect-free.
 
@@ -207,11 +207,11 @@ The remaining boundary behavior is explicitly documented and kept off `main` rat
 | Milestone | Status | Focus |
 | --- | --- | --- |
 | v0.8.0 | Tagged | Field-tested baseline: local playback, queue management, lyrics, and Android Auto |
-| v0.9.0 | Tagged | Optimization and stability: Compose recomposition, allocations, library scanning, artwork, lyrics, playback state, ReplayGain, and lifecycle cleanup |
+| v0.9.0 | Historical release (August 2026) | Optimization and stability: Compose recomposition, allocations, library scanning, artwork, lyrics, playback state, ReplayGain, and lifecycle cleanup |
 | Phases 08–09 | Published on `main` | Playback connection and recovery, shuffle persistence, interruption handling, themes, and interface consistency |
 | Phase 10 | Published on `main` | Persistent, local listening history and privacy controls |
 | Phase 11 | Published on `main` | Insights interface, listening statistics, rankings, recaps, and history browsing |
-| Phase 12 | Published on `main` | Advanced personalization, UI refinement, regression validation, stabilized v1.0 baseline, and v1.0 pixel-art branding |
+| Phase 12 (**v1.0 Beta 1**) | Current public milestone (`main`) | Advanced personalization, UI refinement, regression validation, stabilized v1.0 Beta 1 baseline, and v1.0 pixel-art branding |
 | Phase 13A.1 | Unpublished local WIP | Audio-transition diagnostics, crossfade and ReplayGain remediation, and continued playback qualification |
 
 The v0.9.0 optimization pass included an audit of all 49 Kotlin source files that existed at that milestone.
@@ -220,13 +220,13 @@ The Phase 12 development checkpoint was preserved before isolating the targeted 
 
 ## Known limitations
 
-The following items remain open in the v1.0 development cycle (Phase 13A.1 remediation work is still on an unpublished local branch pending qualification):
+The following items remain open ahead of final v1.0 release (Phase 13A.1 remediation work is still on an unpublished local branch pending physical-device qualification):
 
 - **Crossfade handoff:** On the published Phase 12 baseline, crossfade handoffs can exhibit a brief dropout during alignment seeking. On the unpublished Phase 13A.1 candidate, the reproduced ~30 dB dropout is eliminated, but the strict 0.5 dB boundary-discontinuity target remains unmet across all fixtures.
 - **ReplayGain:** On the published Phase 12 baseline, an asynchronous ReplayGain lookup follows a synchronous gain reset at track transitions. On the unpublished Phase 13A.1 candidate, the synchronous reset transient is resolved, while residual album-gain pre-transition bleed and high-resolution PCM compatibility require further validation.
 - **Audio interruptions:** Bluetooth disconnection and recovery have been exercised in field use. Additional wired-audio and incoming-call behavior across ringer modes require physical-device qualification.
 - **Gapless playback:** Rare track-transition delays remain under observation.
-- **Physical-device validation:** The unpublished Phase 13A.1 candidate still requires on-device Samsung Galaxy S25+ qualification before merging to `main`.
+- **Physical-device validation:** Final v1.0 physical-device qualification is not yet complete; the unpublished Phase 13A.1 candidate still requires on-device Samsung Galaxy S25+ qualification before merging to `main`.
 
 ## Roadmap to v1.0
 
@@ -234,7 +234,7 @@ The following items remain open in the v1.0 development cycle (Phase 13A.1 remed
 - [x] Improve service recovery and controller reliability.
 - [x] Implement local listening history and Insights.
 - [x] Expand appearance customization.
-- [x] Preserve, validate, and brand the Phase 12 development baseline (`main`).
+- [x] Preserve, validate, and publish the Phase 12 development baseline as **SkyShell v1.0 Beta 1** (`main`).
 - [ ] Phase 13: Complete playback, audio-transition, and physical-device qualification (in progress on local WIP branch).
 - [ ] Phase 14: Performance and resource-use optimization (planned).
 - [ ] Phase 15: Release preparation and final polish (planned).
