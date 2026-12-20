@@ -31,11 +31,7 @@
 
     </style>
 
-    <!--
-        Default/fallback starting theme.
-        Kept under the original name so the manifest does not need
-        to change and first launch remains safe.
-    -->
+    <!-- Default fallback splash theme referenced by AndroidManifest.xml. -->
     <style
         name="Theme.SkyShell.Starting"
         parent="Theme.SplashScreen">

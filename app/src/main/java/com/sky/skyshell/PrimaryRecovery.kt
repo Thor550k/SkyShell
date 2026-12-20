@@ -84,7 +84,7 @@ internal class PrimaryRecovery(
         }
     }
 
-    // A D1 append after STATE_ENDED and an error skip are both service advances.
+    // A queue-continuation append after STATE_ENDED and an error skip are both service advances.
     // Other seeks (including a direct selection of another copy) are explicit.
     fun seekAutomatically(owner: Player, next: Int) {
         automaticSeek = true
@@ -128,7 +128,7 @@ internal class PrimaryRecovery(
     }
 
     // Object identity is the recovery generation. Explicit queue changes invalidate
-    // it. A D1 edit can move the failed window, so resolve its successor afresh.
+    // it. A queue-continuation edit can move the failed window, so resolve its successor afresh.
     private inner class Attempt(
         val owner: ExoPlayer,
         val uid: Any,

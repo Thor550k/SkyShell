@@ -16,7 +16,7 @@ Use `ListeningHistory.get(applicationContext)` from the app process. Its suspend
 | `validate(input)` | Exercises parsing and merging inside a transaction that always rolls back. Reports new and duplicate events. |
 | `merge(input)` | Reopen the input after validation. The merge checks the entire stream again and commits once. Report conflicts instead of replacing existing history. |
 
-For user-selected files, use Android's document picker in the future settings UI. Warn that backups include listening times, metadata and local source identifiers. The format is plaintext binary data without encryption or authentication. The digest detects damage and cannot establish who created a backup. No music data, controller state, playback preferences or credentials are exported.
+For user-selected backup files, Listening History settings use Android's document picker. Warn that backups include listening times, metadata and local source identifiers. The format is plaintext binary data without encryption or authentication. The digest detects damage and cannot establish who created a backup. No music data, controller state, playback preferences or credentials are exported.
 
 ## Time and identity
 

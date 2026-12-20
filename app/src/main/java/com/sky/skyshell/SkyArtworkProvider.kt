@@ -260,10 +260,8 @@ class SkyArtworkProvider : ContentProvider() {
         }
 
         /**
-         * Kept for compatibility with the current playback service.
-         *
-         * The next service revision will stop calling this method and
-         * use artworkUri() instead.
+         * Writes pre-encoded artwork bytes to the local artwork cache
+         * and returns its content URI.
          */
         fun cacheArtwork(
             context: Context,
