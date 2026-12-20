@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/branding/skyshell-logo-v1.0.png" alt="SkyShell v1.0 pixel-art cassette logo" width="220" />
+</p>
+
 # SkyShell
 
 **A local-first Android music player built for people who still keep their music on-device.**
@@ -8,14 +12,21 @@ I started building SkyShell because I wanted a music player that treats a downlo
 
 | Project | Status |
 | --- | --- |
-| Stable development release | v0.9.0 |
-| Current development milestone | v1.0 |
-| Stabilized v1.0 baseline | Phase 12 |
-| Current engineering work | Phase 13A.1 — playback qualification and audio transitions |
+| Stable tagged release | v0.9.0 |
+| Published `main` baseline | **v1.0 development — Phase 12 stabilized baseline + v1.0 branding** |
+| Active engineering work (unpublished local branch) | Phase 13A.1 — playback qualification and audio transitions (`phase-13a1-audio-handoff`, local WIP) |
 | Platform | Android 8.0+ (API 26+) |
 | Developer | Skylar Ray / Caelivern |
 
-> **Development status — December 19, 2026:** v1.0 is in active development, not a final public release. The sections below describe both the existing stable player and the newer v1.0 development work. Feature availability and test results depend on the branch and revision checked out.
+> **Development status — December 19, 2026:** v1.0 is in active development, not a final public release. The published `main` branch contains the **stabilized Phase 12 v1.0 baseline** with the v1.0 pixel-art cassette branding and documentation updates. **Phase 13A.1 audio-handoff changes are not merged into `main`** and remain isolated on an unpublished local branch pending physical-device qualification and review of residual audio discontinuities.
+
+## Screenshots
+
+Captured from the live branded SkyShell v1.0 application on an Android emulator (`Medium_Phone_API_37.0`) using local FLAC audio and synchronized `.lrc` lyrics:
+
+| Now Playing | Library | Lyrics | Insights | Appearance |
+| :---: | :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/now-playing.png" alt="SkyShell Now Playing screen" width="180" /> | <img src="docs/screenshots/library.png" alt="SkyShell Library screen" width="180" /> | <img src="docs/screenshots/lyrics.png" alt="SkyShell synchronized Lyrics screen" width="180" /> | <img src="docs/screenshots/insights.png" alt="SkyShell Listening Insights screen" width="180" /> | <img src="docs/screenshots/appearance.png" alt="SkyShell Appearance settings screen" width="180" /> |
 
 ## Features
 
@@ -37,7 +48,7 @@ The library is your music collection. The queue is what you intend to play next.
 - Playback service recovery and controller reconnection.
 - Audio-focus, incoming-call, Bluetooth, and headphone-disconnection handling.
 
-Playback reliability takes priority over additional features. The current development phase is specifically focused on quantifying and resolving the remaining audio-transition issues; see [Known limitations](#known-limitations).
+Playback reliability takes priority over additional features. The separate unpublished Phase 13A.1 development branch is specifically focused on quantifying and resolving the remaining audio-transition issues; see [Known limitations](#known-limitations).
 
 ### Synchronized lyrics
 
@@ -78,7 +89,7 @@ Built-in accent themes include:
 
 The active accent is shared throughout the interface, including controls, selected states, and artwork borders.
 
-The v1.0 development baseline expands personalization with:
+The published Phase 12 v1.0 baseline expands personalization with:
 
 - Vesper Nexus icon collection.
 - Additional font choices and local TTF/OTF font imports.
@@ -86,9 +97,9 @@ The v1.0 development baseline expands personalization with:
 - Gradient and glass appearance settings.
 - Appearance presets and more consistent settings layouts.
 
-### Listening history and Insights (v1.0 development)
+### Listening history and Insights (published in Phase 12 baseline)
 
-SkyShell's Insights system is designed around listening data that stays on your own device.
+SkyShell's Insights system is designed around listening data that stays on your own device (see [docs/ListeningHistory.md](docs/ListeningHistory.md) for the storage, counting policy, and binary backup specification).
 
 - Persistent SQLite-backed listening history.
 - Qualified play and natural-completion tracking, with safeguards against duplicate transitions and incorrect crossfade attribution.
@@ -158,64 +169,64 @@ Validation includes:
 - JVM unit tests for isolated logic and edge cases.
 - Android instrumentation tests for service, UI, playback, and persistence behavior.
 - Regression checks for library/queue separation, shuffle, media sessions, recovery, and audio transitions.
-- Deterministic audio fixtures and PCM measurements for crossfade and ReplayGain analysis.
+- Deterministic audio fixtures and PCM measurements for crossfade and ReplayGain analysis (Phase 13A.1 local WIP).
 - Physical-device listening, Bluetooth-disconnection testing, extended playback sessions, and Android Auto field testing.
 - Git development checkpoints, verified backups, and repeatable build procedures.
 
 ### Recorded automated test results
 
-| Development checkpoint | JVM tests | Android instrumentation tests | Total |
-| --- | ---: | ---: | ---: |
-| Phase 12 stabilized baseline | 61 / 61 | 168 / 168 | **229 / 229** |
-| Phase 13A.1 candidate — December 19, 2026 | 63 / 63 | 180 / 180 | **243 / 243** |
+| Development checkpoint | Branch status | JVM tests | Android instrumentation tests | Total |
+| --- | --- | ---: | ---: | ---: |
+| Phase 12 stabilized baseline (+ v1.0 branding) | **Published on `main`** | 61 / 61 | 168 / 168 | **229 / 229** |
+| Phase 13A.1 candidate — December 19, 2026 | Unpublished local WIP (`phase-13a1-audio-handoff`) | 63 / 63 | 180 / 180 | **243 / 243** |
 
-The Phase 12 instrumentation suite also completed three full runs with **504 / 504 successful test executions**. These were repeat executions of the 168-test suite, not 504 additional distinct tests.
+The Phase 12 instrumentation suite also completed three full repeat runs with **504 / 504 successful test executions** (three executions of the 168-test suite, not 504 additional distinct tests), and was re-executed in full (**229 / 229**) on the published `main` candidate after v1.0 branding integration.
 
-The latest Phase 13A.1 engineering report records zero failures and zero skipped tests across its final automated suites. All 168 historical Phase 12 Android test cases were retained.
+The separate unpublished Phase 13A.1 candidate records **243 / 243** passing automated tests on an Android emulator with zero failures and zero skipped tests, retaining all 168 historical Phase 12 Android test cases. Final physical-device qualification for Phase 13A.1 remains outstanding, so those changes are intentionally kept off `main`.
 
-These results describe specific development checkpoints, not an assertion that every commit is tested or that all real-world behavior is defect-free. Android instrumentation results for Phase 13A.1 were obtained on an emulator; final physical-device qualification remains outstanding.
+These results describe specific verified checkpoints, not an assertion that every commit is tested or that all real-world behavior is defect-free.
 
-### Engineering case study: Crossfade and ReplayGain
+### Engineering case study: Crossfade and ReplayGain (unpublished Phase 13A.1 WIP)
 
-Phase 13A.1 investigated a substantial volume dropout during crossfade handoffs and a separate transient caused by ReplayGain being synchronously reset before an asynchronous metadata lookup completed.
+On the separate local `phase-13a1-audio-handoff` branch (not yet merged to `main`), Phase 13A.1 investigated a substantial volume dropout during crossfade handoffs and a separate transient caused by ReplayGain being synchronously reset before an asynchronous metadata lookup completed.
 
-The candidate implementation refined secondary-player timing and alignment, reused already-resolved gain values only when the track identity and gain settings matched, and added regression coverage for handoff timing, cancellation, and gain isolation.
+The unpublished candidate implementation refined secondary-player timing and alignment, reused already-resolved gain values only when the track identity and gain settings matched, and added regression coverage for handoff timing, cancellation, and gain isolation.
 
-PCM measurements on deterministic fixtures showed:
+PCM measurements on deterministic emulator fixtures showed:
 
 - The reproduced approximately 30 dB handoff dropout was eliminated by the candidate changes.
 - A pre-handoff alignment volume droop was resolved.
 - The synchronous ReplayGain reset transient was eliminated in the tested OFF, TRACK, and ALBUM modes.
 - A residual boundary dip of approximately 2.16–2.28 dB remained for broadband fixtures, and a phase-sensitive sine fixture measured a larger dip.
-- The strict 0.5 dB transition acceptance target has not been met across all fixtures.
+- The strict 0.5 dB transition acceptance target has not been met across all fixtures, and residual album-gain pre-transition bleed remains tracked separately.
 
-The remaining boundary behavior is explicitly documented rather than being represented as resolved simply because the automated regression suite passes.
+The remaining boundary behavior is explicitly documented and kept off `main` rather than being represented as resolved simply because the automated regression suite passes.
 
 ## Project history
 
-| Milestone | Focus |
-| --- | --- |
-| v0.8.0 | Field-tested baseline: local playback, queue management, lyrics, and Android Auto |
-| v0.9.0 | Optimization and stability: Compose recomposition, allocations, library scanning, artwork, lyrics, playback state, ReplayGain, and lifecycle cleanup |
-| Phases 08–09 | Playback connection and recovery, shuffle persistence, interruption handling, themes, and interface consistency |
-| Phase 10 | Persistent, local listening history and privacy controls |
-| Phase 11 | Insights interface, listening statistics, rankings, recaps, and history browsing |
-| Phase 12 | Advanced personalization, UI refinement, regression validation, and stabilized v1.0 development baseline |
-| Phase 13A.1 | Audio-transition diagnostics, crossfade and ReplayGain remediation, and continued playback qualification |
+| Milestone | Status | Focus |
+| --- | --- | --- |
+| v0.8.0 | Tagged | Field-tested baseline: local playback, queue management, lyrics, and Android Auto |
+| v0.9.0 | Tagged | Optimization and stability: Compose recomposition, allocations, library scanning, artwork, lyrics, playback state, ReplayGain, and lifecycle cleanup |
+| Phases 08–09 | Published on `main` | Playback connection and recovery, shuffle persistence, interruption handling, themes, and interface consistency |
+| Phase 10 | Published on `main` | Persistent, local listening history and privacy controls |
+| Phase 11 | Published on `main` | Insights interface, listening statistics, rankings, recaps, and history browsing |
+| Phase 12 | Published on `main` | Advanced personalization, UI refinement, regression validation, stabilized v1.0 baseline, and v1.0 pixel-art branding |
+| Phase 13A.1 | Unpublished local WIP | Audio-transition diagnostics, crossfade and ReplayGain remediation, and continued playback qualification |
 
 The v0.9.0 optimization pass included an audit of all 49 Kotlin source files that existed at that milestone.
 
-The Phase 12 development checkpoint was preserved on December 15, 2026, before continuing the targeted Phase 13 playback work.
+The Phase 12 development checkpoint was preserved before isolating the targeted Phase 13 playback work onto a separate local branch.
 
 ## Known limitations
 
-The following items remain under review in the v1.0 development cycle:
+The following items remain open in the v1.0 development cycle (Phase 13A.1 remediation work is still on an unpublished local branch pending qualification):
 
-- **Crossfade handoff:** The Phase 13A.1 candidate substantially improves the reproduced dropout but has not met its strict boundary-discontinuity target across all test fixtures.
-- **ReplayGain:** The synchronous gain-reset transient has been addressed in the candidate; residual album-gain pre-transition bleed and high-resolution PCM compatibility require further validation.
-- **Audio interruptions:** Bluetooth disconnection and recovery have been exercised in field use. Additional wired-audio and incoming-call behavior across ringer modes require qualification.
+- **Crossfade handoff:** On the published Phase 12 baseline, crossfade handoffs can exhibit a brief dropout during alignment seeking. On the unpublished Phase 13A.1 candidate, the reproduced ~30 dB dropout is eliminated, but the strict 0.5 dB boundary-discontinuity target remains unmet across all fixtures.
+- **ReplayGain:** On the published Phase 12 baseline, an asynchronous ReplayGain lookup follows a synchronous gain reset at track transitions. On the unpublished Phase 13A.1 candidate, the synchronous reset transient is resolved, while residual album-gain pre-transition bleed and high-resolution PCM compatibility require further validation.
+- **Audio interruptions:** Bluetooth disconnection and recovery have been exercised in field use. Additional wired-audio and incoming-call behavior across ringer modes require physical-device qualification.
 - **Gapless playback:** Rare track-transition delays remain under observation.
-- **Physical-device validation:** The latest Phase 13A.1 candidate still requires final on-device audio and stability qualification.
+- **Physical-device validation:** The unpublished Phase 13A.1 candidate still requires on-device Samsung Galaxy S25+ qualification before merging to `main`.
 
 ## Roadmap to v1.0
 
@@ -223,8 +234,8 @@ The following items remain under review in the v1.0 development cycle:
 - [x] Improve service recovery and controller reliability.
 - [x] Implement local listening history and Insights.
 - [x] Expand appearance customization.
-- [x] Preserve and validate the Phase 12 development baseline.
-- [ ] Phase 13: Complete playback, audio-transition, and physical-device qualification.
+- [x] Preserve, validate, and brand the Phase 12 development baseline (`main`).
+- [ ] Phase 13: Complete playback, audio-transition, and physical-device qualification (in progress on local WIP branch).
 - [ ] Phase 14: Performance and resource-use optimization (planned).
 - [ ] Phase 15: Release preparation and final polish (planned).
 
@@ -232,15 +243,15 @@ New features come after the foundation is dependable.
 
 ## Technology stack
 
-- **Language:** Kotlin
+- **Language:** Kotlin (`2.2.10`)
 - **UI:** Jetpack Compose
-- **Media playback:** AndroidX Media3
+- **Media playback:** AndroidX Media3 (`1.10.1`)
 - **Media library:** Android MediaStore
 - **Background playback:** MediaSession / MediaLibraryService
 - **Local persistence:** SQLite and app preferences
 - **File access:** Android Storage Access Framework
 - **Vehicle integration:** Android Auto
-- **Build and development:** Gradle, Android Studio, JDK 17
+- **Build and development:** Gradle (`9.5.0`), Android Gradle Plugin (`9.3.1`), Android Studio, JDK 17+ (Gradle daemon toolchain auto-provisions JDK 25 via Foojay per `gradle/gradle-daemon-jvm.properties`)
 - **Version control:** Git and GitHub
 
 ### Android targets
@@ -256,7 +267,7 @@ New features come after the foundation is dependable.
 ### Requirements
 
 - Android Studio
-- JDK 17
+- JDK 17+ (the Gradle wrapper daemon toolchain is configured for `toolchainVersion=25` via Foojay in `gradle/gradle-daemon-jvm.properties`; first sync downloads the toolchain automatically when needed)
 - Android SDK 36
 - An Android 8.0 / API 26 or newer device or emulator
 
@@ -267,7 +278,7 @@ git clone https://github.com/Thor550k/SkyShell.git
 cd SkyShell
 ```
 
-Open the project in Android Studio and allow Gradle to synchronize. Use the branch or revision corresponding to the version you want to evaluate.
+Open the project in Android Studio and allow Gradle to synchronize.
 
 ### Windows (PowerShell)
 
@@ -297,7 +308,7 @@ Android instrumentation tests (Windows, with an authorized device or emulator co
 .\gradlew :app:connectedDebugAndroidTest
 ```
 
-On macOS / Linux, replace `.\gradlew` with `./gradlew`. Instrumentation tests may take several minutes, and the exact test count depends on the checked-out revision.
+On macOS / Linux, replace `.\gradlew` with `./gradlew`. Instrumentation tests may take several minutes; the published `main` branch contains 61 JVM unit tests and 168 Android instrumentation tests (229 total).
 
 ## Permissions and privacy
 
