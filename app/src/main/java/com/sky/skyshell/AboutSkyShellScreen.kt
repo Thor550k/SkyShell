@@ -255,7 +255,6 @@ fun AboutSkyShellSettingsScreen(
                     "Development lore",
                 body =
                     "• Queue and Library are separate now. We do not discuss the incident.\n\n" +
-                            "• The accent now called Nova Purple was added before SkyShell’s first official showcase.\n\n" +
                             "• Album-art thumbnails share a cache so scrolling does not repeatedly decode the same images.\n\n" +
                             "• The accent-colored artwork border follows whichever theme is active."
             )
@@ -527,19 +526,6 @@ private fun AboutCreditsCard(
                     FontWeight.Bold,
                 color =
                     accentColor
-            )
-
-            Spacer(
-                modifier =
-                    Modifier.height(8.dp)
-            )
-
-            Text(
-                text =
-                    "Special thanks to Mel — inspiration behind Nova Purple and the first official SkyShell showcase.",
-                fontSize = 15.sp,
-                color =
-                    Color.White
             )
         }
     }
